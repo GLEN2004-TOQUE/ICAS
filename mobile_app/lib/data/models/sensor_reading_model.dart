@@ -1,0 +1,174 @@
+import 'package:uuid/uuid.dart';
+
+import '../../core/constants/database_constants.dart';
+import '../../core/errors/exceptions.dart';
+import '../../core/utils/date_time_helper.dart';
+import '../../domain/entities/sensor_reading.dart';
+
+/// Serialisation layer for [SensorReading].
+///
+/// The model extends the entity instead of duplicating its fields, so business
+/// logic such as `overallStatus` is written once in the domain layer and is
+/// automatically available here. This class only knows how to convert to and
+/// from the three outside formats ICAS deals with: SQLite rows, MQTT payloads
+/// and Firestore documents.
+class SensorReadingModel extends SensorReading {
+  const SensorReadingModel({
+    super.id,
+    required super.uuid,
+    required super.tankId,
+    required super.temperature,
+    required super.ph,
+    required super.turbidity,
+    required super.waterLevel,
+    required super.recordedAt,
+    super.syncStatus,
+  });
+
+  /// `final` rather than `const`: whether `Uuid()` is a const constructor has
+  /// changed between major versions of the package.
+  static final Uuid _uuidGenerator = const Uuid();
+
+  /// Wraps a domain entity so it can be persisted.
+  factory SensorReadingModel.fromEntity(SensorReading reading) {
+    return SensorReadingModel(
+      id: reading.id,
+      uuid: reading.uuid,
+      tankId: reading.tankId,
+      temperature: reading.temperature,
+      ph: reading.ph,
+      turbidity: reading.turbidity,
+      waterLevel: reading.waterLevel,
+      recordedAt: reading.recordedAt,
+      syncStatus: reading.syncStatus,
+    );
+  }
+
+  /// Builds a reading from a SQLite row.
+  factory SensorReadingModel.fromMap(Map<String, Object?> map) {
+    return SensorReadingModel(
+      id: map[SensorReadingColumn.id] as int?,
+      uuid: map[SensorReadingColumn.uuid] as String? ?? '',
+      tankId: map[SensorReadingColumn.tankId] as String? ?? '',
+      temperature: _toDouble(map[SensorReadingColumn.temperature]),
+      ph: _toDouble(map[SensorReadingColumn.ph]),
+      turbidity: _toDouble(map[SensorReadingColumn.turbidity]),
+      waterLevel: _toDouble(map[SensorReadingColumn.waterLevel]),
+      recordedAt: DateTimeHelper.fromStorage(
+        map[SensorReadingColumn.recordedAt] as String?,
+      ),
+      syncStatus: _syncStatusFromStorage(
+        map[SensorReadingColumn.syncStatus] as String?,
+      ),
+    );
+  }
+
+  /// Builds a reading from the JSON the ESP32 publishes over MQTT.
+  ///
+  /// Expected payload:
+  /// ```json
+  /// {
+  ///   "device_id": "esp32_001",
+  ///   "tank_id": "tank_001",
+  ///   "temperature": 25.4,
+  ///   "ph": 7.2,
+  ///   "turbidity": 18.5,
+  ///   "water_level": 42.3,
+  ///   "timestamp": "2026-09-12T07:24:00Z"
+  /// }
+  /// ```
+  ///
+  /// A brand-new uuid is generated here because the ESP32 does not send one;
+  /// the phone is the first place this reading is ever given an identity.
+  factory SensorReadingModel.fromMqttPayload(Map<String, dynamic> payload) {
+    final tankId = payload['tank_id'] as String?;
+    if (tankId == null || tankId.isEmpty) {
+      throw const ParsingException('MQTT payload is missing "tank_id".');
+    }
+
+    return SensorReadingModel(
+      uuid: _uuidGenerator.v4(),
+      tankId: tankId,
+      temperature: _toDouble(payload['temperature']),
+      ph: _toDouble(payload['ph']),
+      turbidity: _toDouble(payload['turbidity']),
+      waterLevel: _toDouble(payload['water_level']),
+      recordedAt: DateTime.tryParse(payload['timestamp'] as String? ?? '') ??
+          DateTime.now(),
+      syncStatus: SyncStatus.pending,
+    );
+  }
+
+  /// Creates a reading measured right now, used by the mock seed data.
+  factory SensorReadingModel.create({
+    required String tankId,
+    required double temperature,
+    required double ph,
+    required double turbidity,
+    required double waterLevel,
+    DateTime? recordedAt,
+    SyncStatus syncStatus = SyncStatus.pending,
+  }) {
+    return SensorReadingModel(
+      uuid: _uuidGenerator.v4(),
+      tankId: tankId,
+      temperature: temperature,
+      ph: ph,
+      turbidity: turbidity,
+      waterLevel: waterLevel,
+      recordedAt: recordedAt ?? DateTime.now(),
+      syncStatus: syncStatus,
+    );
+  }
+
+  /// Converts to a SQLite row.
+  ///
+  /// `id` is deliberately omitted so SQLite assigns it via AUTOINCREMENT.
+  Map<String, Object?> toMap() {
+    return {
+      SensorReadingColumn.uuid: uuid,
+      SensorReadingColumn.tankId: tankId,
+      SensorReadingColumn.temperature: temperature,
+      SensorReadingColumn.ph: ph,
+      SensorReadingColumn.turbidity: turbidity,
+      SensorReadingColumn.waterLevel: waterLevel,
+      SensorReadingColumn.recordedAt: DateTimeHelper.toStorage(recordedAt),
+      SensorReadingColumn.syncStatus: syncStatusToStorage(syncStatus),
+    };
+  }
+
+  /// Converts to the document that will be written to
+  /// `tanks/{tankId}/readings/{uuid}` once Firestore is configured.
+  Map<String, dynamic> toFirestore() {
+    return {
+      'uuid': uuid,
+      'tank_id': tankId,
+      'temperature': temperature,
+      'ph': ph,
+      'turbidity': turbidity,
+      'water_level': waterLevel,
+      'recorded_at': recordedAt.toUtc().toIso8601String(),
+    };
+  }
+
+  static String syncStatusToStorage(SyncStatus status) => switch (status) {
+        SyncStatus.pending => SyncStatusValue.pending,
+        SyncStatus.synced => SyncStatusValue.synced,
+        SyncStatus.failed => SyncStatusValue.failed,
+      };
+
+  static SyncStatus _syncStatusFromStorage(String? value) => switch (value) {
+        SyncStatusValue.synced => SyncStatus.synced,
+        SyncStatusValue.failed => SyncStatus.failed,
+        _ => SyncStatus.pending,
+      };
+
+  /// SQLite returns `REAL` as double, but JSON may deliver an int, so both are
+  /// accepted and anything unusable becomes 0 rather than crashing the app.
+  static double _toDouble(Object? value) {
+    if (value is double) return value;
+    if (value is int) return value.toDouble();
+    if (value is String) return double.tryParse(value) ?? 0;
+    return 0;
+  }
+}
