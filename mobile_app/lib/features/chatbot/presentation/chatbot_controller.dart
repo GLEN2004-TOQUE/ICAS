@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import 'package:flutter_riverpod/legacy.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../data/models/chat_message_model.dart';
 import '../../../domain/entities/chat_message.dart';

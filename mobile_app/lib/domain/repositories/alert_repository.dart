@@ -7,7 +7,10 @@ import '../entities/alert.dart';
 /// recommendations on `icas/tank/001/alerts`. Both are stored in the same table.
 abstract interface class AlertRepository {
   /// Alerts for a tank, newest first.
-  Future<List<Alert>> getAlerts({required String tankId, bool onlyUnread});
+  Future<List<Alert>> getAlerts({
+    required String tankId,
+    bool onlyUnread = false,
+  });
 
   /// Stores a new alert locally.
   Future<Alert> saveAlert(Alert alert);

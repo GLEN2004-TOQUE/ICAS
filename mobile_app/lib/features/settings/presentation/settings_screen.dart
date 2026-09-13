@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import 'package:flutter_riverpod/legacy.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/mqtt_topics.dart';
 import '../../../core/mqtt/mqtt_config.dart';

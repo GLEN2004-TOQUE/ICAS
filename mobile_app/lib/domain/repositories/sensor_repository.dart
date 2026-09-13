@@ -1,3 +1,4 @@
+import '../../core/constants/app_constants.dart';
 import '../entities/sensor_reading.dart';
 
 /// What the app can do with sensor data, described without saying how.
@@ -16,8 +17,8 @@ abstract interface class SensorRepository {
   /// Past readings, newest first.
   Future<List<SensorReading>> getHistory({
     required String tankId,
-    int limit,
-    int offset,
+    int limit = AppLimits.historyPageSize,
+    int offset = 0,
   });
 
   /// Persists a reading locally and queues it for upload.

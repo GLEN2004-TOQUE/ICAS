@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import 'package:flutter_riverpod/legacy.dart';
 import '../../data/local/alert_local_data_source.dart';
 import '../../data/local/chat_local_data_source.dart';
 import '../../data/local/sensor_local_data_source.dart';
