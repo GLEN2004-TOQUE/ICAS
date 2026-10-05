@@ -54,7 +54,8 @@ class MoltingEventModel extends MoltingEvent {
       uuid: payload['uuid'] as String? ?? _uuidGenerator.v4(),
       tankId: payload['tank_id'] as String? ?? '',
       activity: CrayfishActivity.fromStorage(payload['activity'] as String?),
-      detectedAt: DateTime.tryParse(payload['timestamp'] as String? ?? '') ??
+      detectedAt:
+          DateTime.tryParse(payload['timestamp'] as String? ?? '') ??
           DateTime.now(),
       confidence: rawConfidence is num ? rawConfidence.toDouble() : null,
       imagePath: payload['image_path'] as String?,

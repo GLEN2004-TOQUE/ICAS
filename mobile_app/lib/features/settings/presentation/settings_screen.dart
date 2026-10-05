@@ -1,19 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
+
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/mqtt_topics.dart';
 import '../../../core/mqtt/mqtt_config.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../domain/entities/sensor_reading.dart';
+import '../../../shared/widgets/section_header.dart';
+import '../../../shared/widgets/status_badge.dart';
 import '../../authentication/presentation/login_screen.dart';
 
-/// Settings, integration status and diagnostics.
-///
-/// This screen doubles as the honest status board for the thesis: it lists every
-/// planned integration and whether it is actually connected, so a demo never
-/// has to claim more than the app really does.
+/// Settings, integration status and local-data diagnostics.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -21,168 +20,232 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final pendingAsync = ref.watch(pendingSyncCountProvider);
     final isOnline = ref.watch(isOnlineProvider).value ?? false;
+    final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
-        children: [
-          const _SectionHeader('Application'),
-          ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: const Text(AppInfo.fullName),
-            subtitle: const Text('Version ${AppInfo.version} \u00B7 prototype'),
+      appBar: AppBar(
+        title: const Text('Settings'),
+        backgroundColor: theme.scaffoldBackgroundColor,
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppSpacing.maxContentWidth,
           ),
-          ListTile(
-            leading: const Icon(Icons.water_drop_outlined),
-            title: const Text('Monitored tank'),
-            subtitle: Text(
-              '${ref.watch(currentTankNameProvider)} '
-              '(${ref.watch(currentTankIdProvider)})',
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenHorizontal,
+              AppSpacing.xs,
+              AppSpacing.screenHorizontal,
+              AppSpacing.xl,
             ),
-          ),
-
-          const _SectionHeader('Data synchronisation'),
-          ListTile(
-            leading: Icon(
-              isOnline ? Icons.cloud_done_outlined : Icons.cloud_off_outlined,
-              color: isOnline ? AppColors.online : AppColors.offline,
-            ),
-            title: Text(isOnline ? 'Online' : 'Offline'),
-            subtitle: Text(
-              isOnline
-                  ? 'Readings can be uploaded once Firebase is configured.'
-                  : 'Readings are being saved on this device only.',
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.pending_actions),
-            title: const Text('Readings waiting to upload'),
-            subtitle: Text(
-              switch (pendingAsync) {
-                AsyncData(:final value) => '$value stored locally as pending',
-                AsyncError() => 'Could not read the local queue',
-                _ => 'Counting...',
-              },
-            ),
-            trailing: TextButton(
-              onPressed: () async {
-                final result = await ref.read(syncServiceProvider).syncNow();
-                ref.invalidate(pendingSyncCountProvider);
-
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      result == null
-                          ? 'A sync is already running.'
-                          : result.skippedBecauseOffline
-                              ? 'Skipped: this device is offline.'
-                              : 'Uploaded ${result.uploadedCount}, '
-                                  '${result.remainingCount} still pending. '
-                                  'Firebase is not configured yet.',
+            children: [
+              const SectionHeader(
+                title: 'Application',
+                subtitle: 'App identity and monitored system',
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _SettingsGroup(
+                children: [
+                  const _SettingsTile(
+                    icon: Icons.info_outline,
+                    title: AppInfo.fullName,
+                    subtitle: 'Version ${AppInfo.version} · Prototype',
+                  ),
+                  _SettingsTile(
+                    icon: Icons.water_drop_outlined,
+                    title: 'Monitored tank',
+                    subtitle:
+                        '${ref.watch(currentTankNameProvider)} (${ref.watch(currentTankIdProvider)})',
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              const SectionHeader(
+                title: 'Data synchronization',
+                subtitle: 'Local storage and cloud upload state',
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _SettingsGroup(
+                children: [
+                  _SettingsTile(
+                    icon: isOnline
+                        ? Icons.cloud_done_outlined
+                        : Icons.cloud_off_outlined,
+                    title: 'Network status',
+                    subtitle: isOnline
+                        ? 'The device can connect to cloud services.'
+                        : 'Readings are currently stored on this device only.',
+                    trailing: StatusBadge(
+                      label: isOnline ? 'Online' : 'Offline',
+                      tone: isOnline ? StatusTone.normal : StatusTone.neutral,
+                      compact: true,
                     ),
                   ),
-                );
-              },
-              child: const Text('Sync now'),
-            ),
-          ),
-
-          const _SectionHeader('Integrations'),
-          const _IntegrationTile(
-            icon: Icons.sensors,
-            title: 'ESP32 sensor node',
-            status: 'Simulated',
-            detail: 'A timer generates readings in place of real hardware.',
-            isActive: false,
-          ),
-          _IntegrationTile(
-            icon: Icons.hub_outlined,
-            title: 'MQTT broker',
-            status: MqttConfig.current.enabled ? 'Enabled' : 'Disabled',
-            detail: 'Topic: '
-                '${MqttTopics.readings(MqttTopics.tankNumberFromId(ref.watch(currentTankIdProvider)))}',
-            isActive: MqttConfig.current.enabled,
-          ),
-          const _IntegrationTile(
-            icon: Icons.cloud_outlined,
-            title: 'Firebase',
-            status: 'Not configured',
-            detail: 'Authentication, Firestore and Cloud Messaging are pending.',
-            isActive: false,
-          ),
-          const _IntegrationTile(
-            icon: Icons.psychology_outlined,
-            title: 'Python rule-based AI',
-            status: 'Not connected',
-            detail: 'The assistant currently answers using on-device rules.',
-            isActive: false,
-          ),
-          const _IntegrationTile(
-            icon: Icons.videocam_outlined,
-            title: 'Camera / molting detection',
-            status: 'Not installed',
-            detail: 'Crayfish activity is simulated until YOLO is added.',
-            isActive: false,
-          ),
-
-          const _SectionHeader('Safe ranges'),
-          for (final parameter in SensorParameter.values)
-            ListTile(
-              leading: Icon(SensorIcons.forParameter(parameter)),
-              title: Text(parameter.label),
-              subtitle: Text(
-                'Normal ${_range(parameter, normal: true)} \u00B7 '
-                'Warning outside ${_range(parameter, normal: false)}',
+                  _SettingsTile(
+                    icon: Icons.pending_actions_outlined,
+                    title: 'Pending uploads',
+                    subtitle: switch (pendingAsync) {
+                      AsyncData(:final value) =>
+                        '$value readings stored locally',
+                      AsyncError() => 'Could not read the local queue',
+                      _ => 'Counting local readings...',
+                    },
+                    trailing: TextButton(
+                      onPressed: () => _syncNow(context, ref),
+                      child: const Text('Sync now'),
+                    ),
+                  ),
+                ],
               ),
-            ),
-
-          const _SectionHeader('Account'),
-          ListTile(
-            leading: const Icon(Icons.person_outline),
-            title: const Text('Sign in'),
-            subtitle: const Text(
-              'Firebase Authentication is not configured. The screens exist '
-              'for the next development stage.',
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-            ),
+              const SizedBox(height: AppSpacing.lg),
+              const SectionHeader(
+                title: 'Integrations',
+                subtitle: 'Hardware and service connections',
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _SettingsGroup(
+                children: [
+                  const _IntegrationTile(
+                    icon: Icons.sensors_outlined,
+                    title: 'ESP32 sensor node',
+                    status: 'Simulated',
+                    detail: 'A timer generates readings until hardware is connected.',
+                    tone: StatusTone.info,
+                  ),
+                  _IntegrationTile(
+                    icon: Icons.hub_outlined,
+                    title: 'MQTT broker',
+                    status: MqttConfig.current.enabled ? 'Enabled' : 'Disabled',
+                    detail:
+                        'Topic: ${MqttTopics.readings(MqttTopics.tankNumberFromId(ref.watch(currentTankIdProvider)))}',
+                    tone: MqttConfig.current.enabled
+                        ? StatusTone.normal
+                        : StatusTone.neutral,
+                  ),
+                  const _IntegrationTile(
+                    icon: Icons.cloud_outlined,
+                    title: 'Firebase',
+                    status: 'Not set up',
+                    detail:
+                        'Authentication, Firestore, and messaging are pending.',
+                    tone: StatusTone.neutral,
+                  ),
+                  const _IntegrationTile(
+                    icon: Icons.psychology_outlined,
+                    title: 'Rule-based assistant',
+                    status: 'On device',
+                    detail:
+                        'The assistant currently responds using local rules.',
+                    tone: StatusTone.info,
+                  ),
+                  const _IntegrationTile(
+                    icon: Icons.videocam_outlined,
+                    title: 'Camera detection',
+                    status: 'Not installed',
+                    detail:
+                        'Activity remains simulated until a camera is added.',
+                    tone: StatusTone.neutral,
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              const SectionHeader(
+                title: 'Safe ranges',
+                subtitle: 'Thresholds used to classify sensor readings',
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _SettingsGroup(
+                children: [
+                  for (final parameter in SensorParameter.values)
+                    _SettingsTile(
+                      icon: SensorIcons.forParameter(parameter),
+                      title: parameter.label,
+                      subtitle:
+                          'Normal ${_range(parameter, normal: true)} · Warning range ${_range(parameter, normal: false)}',
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              const SectionHeader(
+                title: 'Account',
+                subtitle: 'Identity and access',
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _SettingsGroup(
+                children: [
+                  _SettingsTile(
+                    icon: Icons.person_outline,
+                    title: 'Sign in',
+                    subtitle:
+                        'Authentication is prepared for the next release.',
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const LoginScreen(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              const SectionHeader(
+                title: 'Local data',
+                subtitle: 'Manage information stored on this device',
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _SettingsGroup(
+                children: [
+                  _SettingsTile(
+                    icon: Icons.delete_outline,
+                    iconColor: AppColors.statusCritical,
+                    title: 'Clear local data',
+                    subtitle: 'Remove all readings, alerts, and chat messages from this device.',
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _confirmClear(context, ref),
+                  ),
+                ],
+              ),
+            ],
           ),
-
-          const _SectionHeader('Local data'),
-          ListTile(
-            leading: const Icon(Icons.delete_outline, color: Colors.red),
-            title: const Text('Clear local data'),
-            subtitle: const Text(
-              'Removes all readings, alerts and chat messages from this device.',
-            ),
-            onTap: () => _confirmClear(context, ref),
-          ),
-          const SizedBox(height: 24),
-        ],
+        ),
       ),
     );
   }
 
-  String _range(SensorParameter parameter, {required bool normal}) {
+  static String _range(SensorParameter parameter, {required bool normal}) {
     final threshold = parameter.threshold;
     final low = normal ? threshold.normalMin : threshold.warningMin;
     final high = normal ? threshold.normalMax : threshold.warningMax;
     final unit = parameter.unit.isEmpty ? '' : ' ${parameter.unit}';
-    return '${low.toStringAsFixed(1)}\u2013${high.toStringAsFixed(1)}$unit';
+    return '${low.toStringAsFixed(parameter.decimals)}–${high.toStringAsFixed(parameter.decimals)}$unit';
   }
 
-  /// Destructive, so it asks first.
+  Future<void> _syncNow(BuildContext context, WidgetRef ref) async {
+    final result = await ref.read(syncServiceProvider).syncNow();
+    ref.invalidate(pendingSyncCountProvider);
+
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result == null
+              ? 'A sync is already running.'
+              : result.skippedBecauseOffline
+              ? 'Sync skipped while the device is offline.'
+              : 'Uploaded ${result.uploadedCount}; ${result.remainingCount} still pending. Firebase is not configured yet.',
+        ),
+      ),
+    );
+  }
+
   Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Clear local data?'),
         content: const Text(
-          'All readings, alerts and chat messages stored on this device will be '
-          'deleted. Anything not yet uploaded cannot be recovered.',
+          'All readings, alerts, and chat messages stored on this device will be deleted. Pending uploads cannot be recovered.',
         ),
         actions: [
           TextButton(
@@ -190,8 +253,11 @@ class SettingsScreen extends ConsumerWidget {
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.statusCritical,
+            ),
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Clear'),
+            child: const Text('Clear data'),
           ),
         ],
       ),
@@ -202,80 +268,100 @@ class SettingsScreen extends ConsumerWidget {
     await ref.read(sensorLocalDataSourceProvider).deleteAll();
     await ref.read(alertLocalDataSourceProvider).deleteAll();
     await ref.read(chatLocalDataSourceProvider).deleteAll();
-
-    // Force every screen to re-read from the now-empty database.
     ref.invalidate(pendingSyncCountProvider);
     ref.invalidate(alertChangesProvider);
 
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Local data cleared.')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Local data cleared.')));
   }
 }
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader(this.title);
+class _SettingsGroup extends StatelessWidget {
+  const _SettingsGroup({required this.children});
 
-  final String title;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
-      child: Text(
-        title.toUpperCase(),
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: theme.colorScheme.primary,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
-        ),
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (var index = 0; index < children.length; index++) ...[
+            children[index],
+            if (index != children.length - 1)
+              const Divider(indent: 64, endIndent: AppSpacing.md),
+          ],
+        ],
       ),
     );
   }
 }
 
-/// One row in the integrations list, with a coloured status pill.
+class _SettingsTile extends StatelessWidget {
+  const _SettingsTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.trailing,
+    this.onTap,
+    this.iconColor,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final Color? iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = iconColor ?? theme.colorScheme.primary;
+
+    return ListTile(
+      minVerticalPadding: AppSpacing.sm,
+      leading: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.09),
+          borderRadius: BorderRadius.circular(AppRadius.small),
+        ),
+        child: Icon(icon, size: 19, color: color),
+      ),
+      title: Text(title),
+      subtitle: Text(subtitle),
+      trailing: trailing,
+      onTap: onTap,
+    );
+  }
+}
+
 class _IntegrationTile extends StatelessWidget {
   const _IntegrationTile({
     required this.icon,
     required this.title,
     required this.status,
     required this.detail,
-    required this.isActive,
+    required this.tone,
   });
 
   final IconData icon;
   final String title;
   final String status;
   final String detail;
-  final bool isActive;
+  final StatusTone tone;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = isActive ? AppColors.statusNormal : AppColors.offline;
-
-    return ListTile(
-      leading: Icon(icon, color: color),
-      title: Text(title),
-      subtitle: Text(detail),
-      trailing: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(
-          status,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: color,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
+    return _SettingsTile(
+      icon: icon,
+      title: title,
+      subtitle: detail,
+      trailing: StatusBadge(label: status, tone: tone, compact: true),
     );
   }
 }

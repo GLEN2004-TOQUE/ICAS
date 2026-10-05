@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 ///
 /// Kept visually distinct from [AppErrorWidget]: an empty history is normal on
 /// a freshly installed app, and it should not look like a fault.
-class EmptyStateWidget extends StatelessWidget {
-  const EmptyStateWidget({
+class EmptyState extends StatelessWidget {
+  const EmptyState({
     super.key,
     required this.title,
     this.message,
@@ -30,10 +30,18 @@ class EmptyStateWidget extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              size: 52,
-              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(
+                icon,
+                size: 28,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 16),
             Text(
@@ -57,4 +65,15 @@ class EmptyStateWidget extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Backwards-compatible name used by older feature screens.
+class EmptyStateWidget extends EmptyState {
+  const EmptyStateWidget({
+    super.key,
+    required super.title,
+    super.message,
+    super.icon,
+    super.action,
+  });
 }

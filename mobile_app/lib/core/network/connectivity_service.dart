@@ -45,9 +45,8 @@ class ConnectivityService implements NetworkInfo {
   @override
   Future<bool> get isConnected async {
     try {
-      final result = await InternetAddress.lookup(
-        'one.one.one.one',
-      ).timeout(const Duration(seconds: 4));
+      final result = await InternetAddress.lookup('one.one.one.one')
+          .timeout(const Duration(seconds: 4));
       return result.isNotEmpty && result.first.rawAddress.isNotEmpty;
     } on SocketException {
       return false;

@@ -14,7 +14,7 @@ import '../models/alert_model.dart';
 /// opened the alerts are held in memory so the screen still works.
 class AlertLocalDataSource {
   AlertLocalDataSource({String? tankId})
-      : _tankId = tankId ?? TankDefaults.defaultTankId;
+    : _tankId = tankId ?? TankDefaults.defaultTankId;
 
   final String _tankId;
 
@@ -61,10 +61,13 @@ class AlertLocalDataSource {
     final db = _database;
 
     if (db == null) {
-      final rows = _fallbackRows
-          .where((row) => row.tankId == tankId && (!onlyUnread || !row.isRead))
-          .toList()
-        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      final rows =
+          _fallbackRows
+              .where(
+                (row) => row.tankId == tankId && (!onlyUnread || !row.isRead),
+              )
+              .toList()
+            ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return rows;
     }
 

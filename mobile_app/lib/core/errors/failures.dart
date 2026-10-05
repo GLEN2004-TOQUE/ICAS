@@ -28,7 +28,8 @@ class CacheFailure extends Failure {
 /// The remote backend (Firebase) rejected or dropped the request.
 class ServerFailure extends Failure {
   const ServerFailure([
-    super.message = 'The server could not be reached. Data stays on this device.',
+    super.message =
+        'The server could not be reached. Data stays on this device.',
   ]);
 }
 
@@ -54,7 +55,9 @@ class AuthFailure extends Failure {
 
 /// A query succeeded but there was nothing to show.
 class EmptyDataFailure extends Failure {
-  const EmptyDataFailure([super.message = 'No readings have been recorded yet.']);
+  const EmptyDataFailure([
+    super.message = 'No readings have been recorded yet.',
+  ]);
 }
 
 /// Anything that was not anticipated.

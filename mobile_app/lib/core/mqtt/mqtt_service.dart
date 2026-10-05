@@ -3,7 +3,6 @@ import 'dart:math';
 
 import '../constants/app_constants.dart';
 import '../constants/mqtt_topics.dart';
-import 'mqtt_config.dart';
 
 /// A message as it arrives from (or is sent to) the broker.
 ///

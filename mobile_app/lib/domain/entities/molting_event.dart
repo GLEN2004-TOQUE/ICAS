@@ -9,24 +9,24 @@ enum CrayfishActivity {
   moltingDetected;
 
   String get label => switch (this) {
-        CrayfishActivity.normalActivity => 'Normal Activity',
-        CrayfishActivity.lowMovement => 'Low Movement',
-        CrayfishActivity.possibleMolting => 'Possible Molting',
-        CrayfishActivity.moltingDetected => 'Molting Detected',
-      };
+    CrayfishActivity.normalActivity => 'Normal Activity',
+    CrayfishActivity.lowMovement => 'Low Movement',
+    CrayfishActivity.possibleMolting => 'Possible Molting',
+    CrayfishActivity.moltingDetected => 'Molting Detected',
+  };
 
   /// Plain-language explanation for a non-technical reader.
   String get description => switch (this) {
-        CrayfishActivity.normalActivity =>
-          'The crayfish are moving and feeding normally.',
-        CrayfishActivity.lowMovement =>
-          'Movement is below the usual level. Keep observing the tank.',
-        CrayfishActivity.possibleMolting =>
-          'Behaviour suggests a moult may be starting. Avoid disturbing the tank.',
-        CrayfishActivity.moltingDetected =>
-          'A moult was detected. Do not handle the crayfish and keep water '
-              'conditions stable until the new shell hardens.',
-      };
+    CrayfishActivity.normalActivity =>
+      'The crayfish are moving and feeding normally.',
+    CrayfishActivity.lowMovement =>
+      'Movement is below the usual level. Keep observing the tank.',
+    CrayfishActivity.possibleMolting =>
+      'Behaviour suggests a moult may be starting. Avoid disturbing the tank.',
+    CrayfishActivity.moltingDetected =>
+      'A moult was detected. Do not handle the crayfish and keep water '
+          'conditions stable until the new shell hardens.',
+  };
 
   /// Molting animals are soft-shelled and vulnerable, so these two states
   /// deserve extra attention in the UI.

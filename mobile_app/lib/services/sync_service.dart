@@ -1,3 +1,7 @@
+// Named dependency arguments are part of this public API, so they cannot use
+// the private field names required by initializing formals.
+// ignore_for_file: prefer_initializing_formals
+
 import 'dart:async';
 
 import '../core/constants/app_constants.dart';
@@ -21,8 +25,8 @@ class SyncService {
   SyncService({
     required SyncSensorData syncSensorData,
     required NetworkInfo networkInfo,
-  })  : _syncSensorData = syncSensorData,
-        _networkInfo = networkInfo;
+  }) : _syncSensorData = syncSensorData,
+       _networkInfo = networkInfo;
 
   final SyncSensorData _syncSensorData;
   final NetworkInfo _networkInfo;

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
+
 import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/exceptions.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/utils/validators.dart';
+import '../../../shared/widgets/primary_button.dart';
 import 'register_screen.dart';
 
 /// Sign-in screen, kept ready for Firebase Authentication.
@@ -47,7 +48,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() => _isSubmitting = true);
 
     try {
-      await ref.read(firebaseAuthDataSourceProvider).signIn(
+      await ref
+          .read(firebaseAuthDataSourceProvider)
+          .signIn(
             email: _emailController.text.trim(),
             password: _passwordController.text,
           );
@@ -122,9 +125,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ? Icons.visibility_outlined
                             : Icons.visibility_off_outlined,
                       ),
-                      onPressed: () => setState(
-                        () => _obscurePassword = !_obscurePassword,
-                      ),
+                      onPressed: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
                     ),
                   ),
                   validator: Validators.password,
@@ -134,15 +136,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   _ErrorBanner(message: _errorMessage!),
                 ],
                 const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: _isSubmitting ? null : _submit,
-                  child: _isSubmitting
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text('Sign In'),
+                PrimaryButton(
+                  label: 'Sign in',
+                  onPressed: _submit,
+                  isLoading: _isSubmitting,
                 ),
                 const SizedBox(height: 12),
                 TextButton(

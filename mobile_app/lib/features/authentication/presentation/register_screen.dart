@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
+
 import '../../../core/errors/exceptions.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/utils/validators.dart';
+import '../../../shared/widgets/primary_button.dart';
 
 /// Registration screen, kept ready for Firebase Authentication.
 ///
@@ -42,7 +43,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     setState(() => _isSubmitting = true);
 
     try {
-      await ref.read(firebaseAuthDataSourceProvider).register(
+      await ref
+          .read(firebaseAuthDataSourceProvider)
+          .register(
             email: _emailController.text.trim(),
             password: _passwordController.text,
             displayName: _nameController.text.trim(),
@@ -141,15 +144,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ),
                 ],
                 const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: _isSubmitting ? null : _submit,
-                  child: _isSubmitting
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text('Create Account'),
+                PrimaryButton(
+                  label: 'Create account',
+                  onPressed: _submit,
+                  isLoading: _isSubmitting,
                 ),
               ],
             ),

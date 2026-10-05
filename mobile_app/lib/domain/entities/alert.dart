@@ -5,16 +5,16 @@ enum AlertSeverity {
   critical;
 
   String get label => switch (this) {
-        AlertSeverity.info => 'INFO',
-        AlertSeverity.warning => 'WARNING',
-        AlertSeverity.critical => 'CRITICAL',
-      };
+    AlertSeverity.info => 'INFO',
+    AlertSeverity.warning => 'WARNING',
+    AlertSeverity.critical => 'CRITICAL',
+  };
 
   int get severityRank => switch (this) {
-        AlertSeverity.info => 0,
-        AlertSeverity.warning => 1,
-        AlertSeverity.critical => 2,
-      };
+    AlertSeverity.info => 0,
+    AlertSeverity.warning => 1,
+    AlertSeverity.critical => 2,
+  };
 }
 
 /// What the alert is about.
@@ -34,14 +34,14 @@ enum AlertType {
   String get storageValue => name;
 
   String get label => switch (this) {
-        AlertType.temperature => 'Temperature',
-        AlertType.ph => 'pH Level',
-        AlertType.turbidity => 'Turbidity',
-        AlertType.waterLevel => 'Water Level',
-        AlertType.molting => 'Molting',
-        AlertType.device => 'Device',
-        AlertType.system => 'System',
-      };
+    AlertType.temperature => 'Temperature',
+    AlertType.ph => 'pH Level',
+    AlertType.turbidity => 'Turbidity',
+    AlertType.waterLevel => 'Water Level',
+    AlertType.molting => 'Molting',
+    AlertType.device => 'Device',
+    AlertType.system => 'System',
+  };
 
   static AlertType fromStorage(String? value) {
     return AlertType.values.firstWhere(

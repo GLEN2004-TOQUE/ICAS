@@ -28,9 +28,9 @@ class SensorRepositoryImpl implements SensorRepository {
     required SensorLocalDataSource localDataSource,
     required FirebaseSensorDataSource remoteDataSource,
     required MqttService mqttService,
-  })  : _local = localDataSource,
-        _remote = remoteDataSource,
-        _mqtt = mqttService;
+  }) : _local = localDataSource,
+       _remote = remoteDataSource,
+       _mqtt = mqttService;
 
   final SensorLocalDataSource _local;
   final FirebaseSensorDataSource _remote;

@@ -77,7 +77,8 @@ class AlertModel extends Alert {
       title: payload['title'] as String? ?? 'Alert',
       message: payload['message'] as String? ?? '',
       recommendation: payload['recommendation'] as String?,
-      createdAt: DateTime.tryParse(payload['timestamp'] as String? ?? '') ??
+      createdAt:
+          DateTime.tryParse(payload['timestamp'] as String? ?? '') ??
           DateTime.now(),
     );
   }

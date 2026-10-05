@@ -39,16 +39,18 @@ class SqliteDatabase {
     final completer = Completer<Database>();
     _opening = completer;
 
-    _open().then((db) {
-      _database = db;
-      completer.complete(db);
-    }).catchError((Object error, StackTrace stackTrace) {
-      _opening = null;
-      completer.completeError(
-        CacheException('Could not open the local database: $error'),
-        stackTrace,
-      );
-    });
+    _open()
+        .then((db) {
+          _database = db;
+          completer.complete(db);
+        })
+        .catchError((Object error, StackTrace stackTrace) {
+          _opening = null;
+          completer.completeError(
+            CacheException('Could not open the local database: $error'),
+            stackTrace,
+          );
+        });
 
     return completer.future;
   }

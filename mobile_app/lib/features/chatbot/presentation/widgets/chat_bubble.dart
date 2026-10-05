@@ -18,10 +18,12 @@ class ChatBubble extends StatelessWidget {
     final theme = Theme.of(context);
     final isUser = message.isFromUser;
 
-    final background =
-        isUser ? theme.colorScheme.primary : theme.colorScheme.surfaceContainerHighest;
-    final foreground =
-        isUser ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface;
+    final background = isUser
+        ? theme.colorScheme.primary
+        : theme.colorScheme.surfaceContainerHighest;
+    final foreground = isUser
+        ? theme.colorScheme.onPrimary
+        : theme.colorScheme.onSurface;
 
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,

@@ -1,8 +1,10 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
+
 import 'app.dart';
 import 'core/providers/app_providers.dart';
+import 'firebase_options.dart';
 
 /// Entry point for ICAS.
 ///
@@ -12,12 +14,15 @@ import 'core/providers/app_providers.dart';
 ///
 /// * **SQLite** is not opened here. The database opens lazily on first use, so a
 ///   platform without a SQLite implementation still reaches the dashboard.
-/// * **Firebase** is not initialised because it is not configured. There is no
-///   `Firebase.initializeApp` call to fail.
+/// * **Firebase** is initialised with the generated platform configuration.
 /// * **MQTT** connects through a simulated service that never touches a socket.
 /// * Services are started *after* the first frame, so a slow start-up cannot
 ///   delay the UI appearing.
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
   runApp(
     // ProviderScope makes every provider in `core/providers/app_providers.dart`
     // available to the whole widget tree.

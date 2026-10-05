@@ -1,3 +1,7 @@
+// Named dependency arguments are part of this public API, so they cannot use
+// the private field names required by initializing formals.
+// ignore_for_file: prefer_initializing_formals
+
 import '../../core/errors/failures.dart';
 import '../../core/network/network_info.dart';
 import '../repositories/sensor_repository.dart';
@@ -30,8 +34,8 @@ class SyncSensorData {
   const SyncSensorData({
     required SensorRepository repository,
     required NetworkInfo networkInfo,
-  })  : _repository = repository,
-        _networkInfo = networkInfo;
+  }) : _repository = repository,
+       _networkInfo = networkInfo;
 
   final SensorRepository _repository;
   final NetworkInfo _networkInfo;

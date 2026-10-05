@@ -24,7 +24,7 @@ import '../models/sensor_reading_model.dart';
 ///    through [isUsingFallback] rather than hidden.
 class SensorLocalDataSource {
   SensorLocalDataSource({String? tankId})
-      : _tankId = tankId ?? TankDefaults.defaultTankId;
+    : _tankId = tankId ?? TankDefaults.defaultTankId;
 
   final String _tankId;
 

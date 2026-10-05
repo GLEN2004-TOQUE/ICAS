@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/widgets/error_widget.dart';
 import '../../../shared/widgets/loading_widget.dart';
+import '../../../shared/widgets/tank_page_header.dart';
 import 'chatbot_controller.dart';
 import 'widgets/chat_bubble.dart';
 
@@ -51,51 +52,56 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
     final messagesAsync = ref.watch(chatControllerProvider);
 
     // Keep the newest message in view as replies arrive.
-    ref.listen(chatControllerProvider, (_, __) => _scrollToBottom());
+    ref.listen(chatControllerProvider, (_, _) => _scrollToBottom());
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      body: SafeArea(
+        child: Column(
           children: [
-            Text('ICAS Assistant'),
-            Text(
-              'Answers from your tank data',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.normal),
+            TankPageHeader(
+              title: 'ICAS Assistant',
+              action: PopupMenuButton<String>(
+                tooltip: 'Chat actions',
+                icon: const Icon(Icons.more_horiz_rounded),
+                itemBuilder: (context) => const [
+                  PopupMenuItem(
+                    value: 'clear',
+                    child: Text('Clear conversation'),
+                  ),
+                ],
+                onSelected: (value) {
+                  if (value == 'clear') {
+                    ref.read(chatControllerProvider.notifier).clear();
+                  }
+                },
+              ),
             ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: switch (messagesAsync) {
+                    AsyncError(:final error) => AppErrorWidget.fromError(
+                      error,
+                      onRetry: () => ref.invalidate(chatControllerProvider),
+                    ),
+                    AsyncLoading() => const LoadingWidget(),
+                    AsyncData(:final value) => ListView.builder(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                      itemCount: value.length,
+                      itemBuilder: (context, index) =>
+                          ChatBubble(message: value[index]),
+                    ),
+                  },
+                ),
+              ),
+            ),
+            const Divider(height: 1),
+            _SuggestionRow(onSelected: _send),
+            _MessageInput(controller: _inputController, onSubmit: _send),
           ],
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Clear conversation',
-            icon: const Icon(Icons.delete_outline),
-            onPressed: () => ref.read(chatControllerProvider.notifier).clear(),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: switch (messagesAsync) {
-              AsyncError(:final error) => AppErrorWidget.fromError(
-                  error,
-                  onRetry: () => ref.invalidate(chatControllerProvider),
-                ),
-              AsyncLoading() => const LoadingWidget(),
-              AsyncData(:final value) => ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  itemCount: value.length,
-                  itemBuilder: (context, index) =>
-                      ChatBubble(message: value[index]),
-                ),
-              _ => const LoadingWidget(),
-            },
-          ),
-          const Divider(height: 1),
-          _SuggestionRow(onSelected: _send),
-          _MessageInput(controller: _inputController, onSubmit: _send),
-        ],
       ),
     );
   }
@@ -109,18 +115,27 @@ class _SuggestionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Row(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 7,
+        runSpacing: 2,
         children: [
           for (final suggestion in chatSuggestions)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ActionChip(
-                label: Text(suggestion),
-                onPressed: () => onSelected(suggestion),
+            ActionChip(
+              visualDensity: VisualDensity.compact,
+              side: BorderSide(color: Theme.of(context).colorScheme.primary),
+              backgroundColor: Theme.of(context).colorScheme.surface,
+              shape: const StadiumBorder(),
+              label: Text(
+                suggestion,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
+              onPressed: () => onSelected(suggestion),
             ),
         ],
       ),
@@ -138,13 +153,7 @@ class _MessageInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      // `viewInsets` lifts the field above the on-screen keyboard.
-      padding: EdgeInsets.fromLTRB(
-        12,
-        4,
-        12,
-        12 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
       child: Row(
         children: [
           Expanded(
@@ -156,10 +165,11 @@ class _MessageInput extends StatelessWidget {
               maxLines: 4,
               decoration: const InputDecoration(
                 hintText: 'Ask about your tank...',
-                border: OutlineInputBorder(),
                 isDense: true,
-                contentPadding:
-                    EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
               ),
             ),
           ),

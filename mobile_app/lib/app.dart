@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:flutter/services.dart';
+
 import 'core/constants/app_constants.dart';
-import 'core/providers/app_providers.dart';
 import 'core/theme/app_theme.dart';
 import 'features/alerts/presentation/alerts_screen.dart';
 import 'features/chatbot/presentation/chatbot_screen.dart';
@@ -25,7 +24,20 @@ class IcasApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
+      // The supplied product reference is a bright, white interface. Keep the
+      // app on that palette even when the device itself is in dark mode.
+      themeMode: ThemeMode.light,
+      builder: (context, child) {
+        final mediaQuery = MediaQuery.of(context);
+        return MediaQuery(
+          // Preserve a modest amount of user text scaling while preventing
+          // system display settings from overflowing the compact phone cards.
+          data: mediaQuery.copyWith(
+            textScaler: mediaQuery.textScaler.clamp(maxScaleFactor: 1.2),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: const _AppEntryPoint(),
     );
   }
@@ -63,14 +75,14 @@ class _AppEntryPointState extends State<_AppEntryPoint> {
 /// [IndexedStack] keeps every tab alive, so scroll positions and the chat
 /// conversation survive switching tabs. That costs a little memory but is the
 /// behaviour users expect from a monitoring app.
-class MainShell extends ConsumerStatefulWidget {
+class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
   @override
-  ConsumerState<MainShell> createState() => _MainShellState();
+  State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends ConsumerState<MainShell> {
+class _MainShellState extends State<MainShell> {
   int _selectedIndex = 0;
 
   /// Dashboard is index 0, so it is the screen the app opens on.
@@ -84,52 +96,178 @@ class _MainShellState extends ConsumerState<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    final unreadAlerts = ref.watch(unreadAlertCountProvider).value ?? 0;
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
 
-    return Scaffold(
-      body: IndexedStack(index: _selectedIndex, children: _screens),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) =>
-            setState(() => _selectedIndex = index),
-        destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard),
-            label: 'Dashboard',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.monitor_heart_outlined),
-            selectedIcon: Icon(Icons.monitor_heart),
-            label: 'Monitoring',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.history_outlined),
-            selectedIcon: Icon(Icons.history),
-            label: 'History',
-          ),
-          NavigationDestination(
-            // The badge is hidden at zero so the bar stays calm when there is
-            // nothing to act on.
-            icon: Badge.count(
-              count: unreadAlerts,
-              isLabelVisible: unreadAlerts > 0,
-              child: const Icon(Icons.notifications_outlined),
-            ),
-            selectedIcon: Badge.count(
-              count: unreadAlerts,
-              isLabelVisible: unreadAlerts > 0,
-              child: const Icon(Icons.notifications),
-            ),
-            label: 'Alerts',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.chat_bubble_outline),
-            selectedIcon: Icon(Icons.chat_bubble),
-            label: 'Assistant',
-          ),
-        ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+        systemNavigationBarColor: theme.colorScheme.surface,
+        systemNavigationBarIconBrightness: dark
+            ? Brightness.light
+            : Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: theme.scaffoldBackgroundColor,
+        body: IndexedStack(index: _selectedIndex, children: _screens),
+        bottomNavigationBar: IcasBottomNavigationBar(
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: (index) =>
+              setState(() => _selectedIndex = index),
+        ),
       ),
     );
   }
+}
+
+/// Compact navigation used in the supplied phone reference.
+///
+/// Material 3's [NavigationBar] reserves room for a wide selection indicator.
+/// That indicator makes the bar look substantially different on narrow and
+/// wide phones. This bar instead gives every destination exactly one fifth of
+/// the available width and keeps the icon/label geometry constant.
+class IcasBottomNavigationBar extends StatelessWidget {
+  const IcasBottomNavigationBar({
+    super.key,
+    required this.selectedIndex,
+    required this.onDestinationSelected,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onDestinationSelected;
+
+  static const _destinations = <_IcasDestination>[
+    _IcasDestination(
+      label: 'Home',
+      icon: Icons.home_outlined,
+      selectedIcon: Icons.home_rounded,
+    ),
+    _IcasDestination(
+      label: 'Monitor',
+      icon: Icons.monitor_heart_outlined,
+      selectedIcon: Icons.monitor_heart_rounded,
+    ),
+    _IcasDestination(
+      label: 'History',
+      icon: Icons.history_outlined,
+      selectedIcon: Icons.history_rounded,
+    ),
+    _IcasDestination(
+      label: 'Alerts',
+      icon: Icons.notifications_outlined,
+      selectedIcon: Icons.notifications_rounded,
+    ),
+    _IcasDestination(
+      label: 'Chat',
+      icon: Icons.chat_bubble_outline,
+      selectedIcon: Icons.chat_bubble_rounded,
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Material(
+      color: colors.surface,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: colors.outlineVariant)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 62,
+            child: Row(
+              children: [
+                for (var index = 0; index < _destinations.length; index++)
+                  Expanded(
+                    child: _NavigationItem(
+                      destination: _destinations[index],
+                      selected: index == selectedIndex,
+                      onTap: () => onDestinationSelected(index),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavigationItem extends StatelessWidget {
+  const _NavigationItem({
+    required this.destination,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _IcasDestination destination;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final color = selected ? colors.primary : colors.onSurfaceVariant;
+
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: destination.label,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 30,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(2, 6, 2, 5),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 30,
+                height: 25,
+                child: Center(
+                  child: Icon(
+                    selected ? destination.selectedIcon : destination.icon,
+                    color: color,
+                    size: 21,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 1),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  destination.label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 9.5,
+                    height: 1.1,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _IcasDestination {
+  const _IcasDestination({
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+  });
+
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
 }

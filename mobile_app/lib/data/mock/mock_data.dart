@@ -182,7 +182,12 @@ class MockData {
   }
 
   /// Returns [base] nudged randomly by up to +/- [spread].
-  static double _drift(Random random, double base, double spread, int decimals) {
+  static double _drift(
+    Random random,
+    double base,
+    double spread,
+    int decimals,
+  ) {
     final offset = (random.nextDouble() * 2 - 1) * spread;
     return double.parse((base + offset).toStringAsFixed(decimals));
   }

@@ -1,3 +1,7 @@
+// Named dependency arguments are part of this public API, so they cannot use
+// the private field names required by initializing formals.
+// ignore_for_file: prefer_initializing_formals
+
 import '../../core/constants/app_constants.dart';
 import '../../core/errors/exceptions.dart';
 import '../../core/errors/failures.dart';
@@ -24,12 +28,12 @@ class ChatbotRepositoryImpl implements ChatbotRepository {
     required SensorRepository sensorRepository,
     String? tankId,
     String? tankName,
-  })  : _local = localDataSource,
-        _sensorRepository = sensorRepository,
-        _tankId = tankId ?? TankDefaults.defaultTankId,
-        _engine = _LocalRuleEngine(
-          tankName: tankName ?? TankDefaults.defaultTankName,
-        );
+  }) : _local = localDataSource,
+       _sensorRepository = sensorRepository,
+       _tankId = tankId ?? TankDefaults.defaultTankId,
+       _engine = _LocalRuleEngine(
+         tankName: tankName ?? TankDefaults.defaultTankName,
+       );
 
   final ChatLocalDataSource _local;
   final SensorRepository _sensorRepository;
@@ -97,51 +101,49 @@ class _LocalRuleEngine {
 
   /// Ordered most specific first, because the first match wins.
   List<_ChatRule> get _rules => [
-        _ChatRule(
-          keywords: const ['ph', 'acidity', 'alkaline'],
-          build: (reading) => _parameterAnswer(reading, SensorParameter.ph),
-        ),
-        _ChatRule(
-          keywords: const ['temperature', 'temp', 'hot', 'cold', 'warm'],
-          build: (reading) =>
-              _parameterAnswer(reading, SensorParameter.temperature),
-        ),
-        _ChatRule(
-          keywords: const ['turbidity', 'cloudy', 'clarity', 'murky', 'dirty'],
-          build: (reading) =>
-              _parameterAnswer(reading, SensorParameter.turbidity),
-        ),
-        _ChatRule(
-          keywords: const ['water level', 'level', 'depth', 'height'],
-          build: (reading) =>
-              _parameterAnswer(reading, SensorParameter.waterLevel),
-        ),
-        _ChatRule(
-          keywords: const ['molt', 'moult', 'shell', 'shed', 'activity'],
-          build: (_) => _moltingAnswer(),
-        ),
-        _ChatRule(
-          keywords: const ['feed', 'feeding', 'food', 'eat'],
-          build: (_) => _feedingAnswer(),
-        ),
-        _ChatRule(
-          keywords: const ['help', 'what can you', 'commands'],
-          build: (_) => _helpAnswer(),
-        ),
-        // Broad topics last so "how is my pH" is not caught by "how is".
-        _ChatRule(
-          keywords: const [
-            'tank',
-            'how is',
-            'status',
-            'overall',
-            'summary',
-            'condition',
-            'water quality',
-          ],
-          build: _tankSummary,
-        ),
-      ];
+    _ChatRule(
+      keywords: const ['ph', 'acidity', 'alkaline'],
+      build: (reading) => _parameterAnswer(reading, SensorParameter.ph),
+    ),
+    _ChatRule(
+      keywords: const ['temperature', 'temp', 'hot', 'cold', 'warm'],
+      build: (reading) =>
+          _parameterAnswer(reading, SensorParameter.temperature),
+    ),
+    _ChatRule(
+      keywords: const ['turbidity', 'cloudy', 'clarity', 'murky', 'dirty'],
+      build: (reading) => _parameterAnswer(reading, SensorParameter.turbidity),
+    ),
+    _ChatRule(
+      keywords: const ['water level', 'level', 'depth', 'height'],
+      build: (reading) => _parameterAnswer(reading, SensorParameter.waterLevel),
+    ),
+    _ChatRule(
+      keywords: const ['molt', 'moult', 'shell', 'shed', 'activity'],
+      build: (_) => _moltingAnswer(),
+    ),
+    _ChatRule(
+      keywords: const ['feed', 'feeding', 'food', 'eat'],
+      build: (_) => _feedingAnswer(),
+    ),
+    _ChatRule(
+      keywords: const ['help', 'what can you', 'commands'],
+      build: (_) => _helpAnswer(),
+    ),
+    // Broad topics last so "how is my pH" is not caught by "how is".
+    _ChatRule(
+      keywords: const [
+        'tank',
+        'how is',
+        'status',
+        'overall',
+        'summary',
+        'condition',
+        'water quality',
+      ],
+      build: _tankSummary,
+    ),
+  ];
 
   String answer(String question, SensorReading? reading) {
     final normalised = question.toLowerCase().trim();
@@ -168,7 +170,7 @@ class _LocalRuleEngine {
       return status == SensorStatus.normal
           ? sentence
           : '$sentence Its status is ${status.label}. '
-              '${_adviceFor(parameter, status)}';
+                '${_adviceFor(parameter, status)}';
     }
 
     final sentence =
@@ -192,9 +194,11 @@ class _LocalRuleEngine {
     }
 
     final details = problems
-        .map((parameter) =>
-            '${parameter.shortLabel} ${reading.formattedValue(parameter)} '
-            '(${reading.statusOf(parameter).label})')
+        .map(
+          (parameter) =>
+              '${parameter.shortLabel} ${reading.formattedValue(parameter)} '
+              '(${reading.statusOf(parameter).label})',
+        )
         .join(', ');
 
     return '$tankName needs attention. The overall status is '

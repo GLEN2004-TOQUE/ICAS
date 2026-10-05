@@ -39,6 +39,7 @@ dependencies:
   sqflite: ^2.4.4
   uuid: ^4.6.0
   path: ^1.9.1
+  firebase_core: ^4.15.0
 
 dev_dependencies:
   flutter_test:

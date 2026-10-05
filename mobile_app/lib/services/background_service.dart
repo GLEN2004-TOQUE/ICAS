@@ -1,3 +1,7 @@
+// The named dependency argument is public API and cannot use the private field
+// name required by an initializing formal.
+// ignore_for_file: prefer_initializing_formals
+
 import 'dart:async';
 
 import '../core/constants/app_constants.dart';
@@ -20,7 +24,7 @@ import 'sync_service.dart';
 /// temperature alert reaches the farmer at 3 a.m. with the app closed.
 class BackgroundService {
   BackgroundService({required SyncService syncService})
-      : _syncService = syncService;
+    : _syncService = syncService;
 
   final SyncService _syncService;
 

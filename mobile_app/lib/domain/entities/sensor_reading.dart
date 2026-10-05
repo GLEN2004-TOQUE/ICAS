@@ -8,24 +8,24 @@ enum SensorStatus {
 
   /// Uppercase label shown on the cards, e.g. `NORMAL`.
   String get label => switch (this) {
-        SensorStatus.normal => 'NORMAL',
-        SensorStatus.warning => 'WARNING',
-        SensorStatus.critical => 'CRITICAL',
-      };
+    SensorStatus.normal => 'NORMAL',
+    SensorStatus.warning => 'WARNING',
+    SensorStatus.critical => 'CRITICAL',
+  };
 
   /// Sentence-case label used inside the tank status list, e.g. `Normal`.
   String get sentenceLabel => switch (this) {
-        SensorStatus.normal => 'Normal',
-        SensorStatus.warning => 'Warning',
-        SensorStatus.critical => 'Critical',
-      };
+    SensorStatus.normal => 'Normal',
+    SensorStatus.warning => 'Warning',
+    SensorStatus.critical => 'Critical',
+  };
 
   /// Used to pick the worst status across several parameters.
   int get severityRank => switch (this) {
-        SensorStatus.normal => 0,
-        SensorStatus.warning => 1,
-        SensorStatus.critical => 2,
-      };
+    SensorStatus.normal => 0,
+    SensorStatus.warning => 1,
+    SensorStatus.critical => 2,
+  };
 }
 
 /// Whether a row has reached Firebase yet.
@@ -44,47 +44,49 @@ enum SensorParameter {
 
   /// Human-readable name.
   String get label => switch (this) {
-        SensorParameter.temperature => 'Temperature',
-        SensorParameter.ph => 'pH Level',
-        SensorParameter.turbidity => 'Turbidity',
-        SensorParameter.waterLevel => 'Water Level',
-      };
+    SensorParameter.temperature => 'Temperature',
+    SensorParameter.ph => 'pH Level',
+    SensorParameter.turbidity => 'Turbidity',
+    SensorParameter.waterLevel => 'Water Level',
+  };
 
   /// Shorter name for tight spaces such as the tank status list.
   String get shortLabel => switch (this) {
-        SensorParameter.temperature => 'Temperature',
-        SensorParameter.ph => 'pH',
-        SensorParameter.turbidity => 'Turbidity',
-        SensorParameter.waterLevel => 'Water Level',
-      };
+    SensorParameter.temperature => 'Temperature',
+    SensorParameter.ph => 'pH',
+    SensorParameter.turbidity => 'Turbidity',
+    SensorParameter.waterLevel => 'Water Level',
+  };
 
   String get unit => switch (this) {
-        SensorParameter.temperature => '\u00B0C',
-        SensorParameter.ph => '',
-        SensorParameter.turbidity => 'NTU',
-        SensorParameter.waterLevel => 'cm',
-      };
+    SensorParameter.temperature => '\u00B0C',
+    SensorParameter.ph => '',
+    SensorParameter.turbidity => 'NTU',
+    SensorParameter.waterLevel => 'cm',
+  };
 
   /// Number of decimals to display.
   int get decimals => switch (this) {
-        SensorParameter.temperature => 1,
-        SensorParameter.ph => 1,
-        SensorParameter.turbidity => 1,
-        SensorParameter.waterLevel => 0,
-      };
+    SensorParameter.temperature => 1,
+    SensorParameter.ph => 1,
+    SensorParameter.turbidity => 1,
+    SensorParameter.waterLevel => 0,
+  };
 
   /// The healthy band for this parameter.
   SensorThreshold get threshold => switch (this) {
-        SensorParameter.temperature => SensorThresholds.temperature,
-        SensorParameter.ph => SensorThresholds.ph,
-        SensorParameter.turbidity => SensorThresholds.turbidity,
-        SensorParameter.waterLevel => SensorThresholds.waterLevel,
-      };
+    SensorParameter.temperature => SensorThresholds.temperature,
+    SensorParameter.ph => SensorThresholds.ph,
+    SensorParameter.turbidity => SensorThresholds.turbidity,
+    SensorParameter.waterLevel => SensorThresholds.waterLevel,
+  };
 
   /// Classifies a raw value against [threshold].
   SensorStatus evaluate(double value) {
     final t = threshold;
-    if (value >= t.normalMin && value <= t.normalMax) return SensorStatus.normal;
+    if (value >= t.normalMin && value <= t.normalMax) {
+      return SensorStatus.normal;
+    }
     if (value >= t.warningMin && value <= t.warningMax) {
       return SensorStatus.warning;
     }
@@ -125,11 +127,11 @@ class SensorReading {
 
   /// Reads one parameter without a switch at every call site.
   double valueOf(SensorParameter parameter) => switch (parameter) {
-        SensorParameter.temperature => temperature,
-        SensorParameter.ph => ph,
-        SensorParameter.turbidity => turbidity,
-        SensorParameter.waterLevel => waterLevel,
-      };
+    SensorParameter.temperature => temperature,
+    SensorParameter.ph => ph,
+    SensorParameter.turbidity => turbidity,
+    SensorParameter.waterLevel => waterLevel,
+  };
 
   /// Status of a single parameter.
   SensorStatus statusOf(SensorParameter parameter) =>

@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../core/utils/date_time_helper.dart';
 import '../../../domain/entities/alert.dart';
+import '../../../shared/widgets/app_segmented_control.dart';
 import '../../../shared/widgets/empty_state_widget.dart';
 import '../../../shared/widgets/error_widget.dart';
 import '../../../shared/widgets/loading_widget.dart';
+import '../../../shared/widgets/tank_page_header.dart';
+import '../../../shared/widgets/status_badge.dart';
 
 /// Alerts for the current tank, newest first.
 ///
@@ -18,6 +23,11 @@ final alertsProvider = FutureProvider<List<Alert>>((ref) async {
 
   return ref.watch(getAlertsProvider).call(ref.watch(currentTankIdProvider));
 });
+
+/// Optional severity filter for the alert list.
+final selectedAlertSeverityProvider = StateProvider<AlertSeverity?>(
+  (ref) => null,
+);
 
 /// The alerts list.
 ///
@@ -31,50 +41,118 @@ class AlertsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final alertsAsync = ref.watch(alertsProvider);
     final unreadCount = ref.watch(unreadAlertCountProvider).value ?? 0;
+    final selectedSeverity = ref.watch(selectedAlertSeverityProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Alerts'),
-        actions: [
-          if (unreadCount > 0)
-            TextButton(
-              onPressed: () async {
-                await ref
-                    .read(alertRepositoryProvider)
-                    .markAllAsRead(ref.read(currentTankIdProvider));
-              },
-              child: const Text('Mark all read'),
+      body: SafeArea(
+        child: Column(
+          children: [
+            TankPageHeader(
+              title: 'Alerts',
+              subtitle: 'Water-quality notices and recommendations',
+              action: unreadCount > 0
+                  ? PopupMenuButton<String>(
+                      tooltip: 'Alert actions',
+                      icon: const Icon(Icons.more_horiz_rounded),
+                      itemBuilder: (context) => const [
+                        PopupMenuItem(
+                          value: 'mark_all_read',
+                          child: Text('Mark all read'),
+                        ),
+                      ],
+                      onSelected: (value) async {
+                        if (value == 'mark_all_read') {
+                          await ref
+                              .read(alertRepositoryProvider)
+                              .markAllAsRead(ref.read(currentTankIdProvider));
+                        }
+                      },
+                    )
+                  : null,
             ),
-        ],
-      ),
-      body: switch (alertsAsync) {
-        AsyncError(:final error) => AppErrorWidget.fromError(
-            error,
-            onRetry: () => ref.invalidate(alertsProvider),
-          ),
-        AsyncLoading() => const LoadingWidget(message: 'Loading alerts...'),
-        AsyncData(:final value) => value.isEmpty
-            ? const EmptyStateWidget(
-                title: 'No alerts',
-                message:
-                    'ICAS will notify you here when a water parameter leaves '
-                    'its safe range.',
-                icon: Icons.notifications_none,
-              )
-            : RefreshIndicator(
-                onRefresh: () async => ref.invalidate(alertsProvider),
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                  itemCount: value.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) => _AlertCard(
-                    alert: value[index],
-                    onTap: () => _openDetails(context, ref, value[index]),
+            _AlertFilterRow(
+              selected: selectedSeverity,
+              onSelected: (severity) =>
+                  ref.read(selectedAlertSeverityProvider.notifier).state =
+                      severity,
+            ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppSpacing.maxContentWidth,
                   ),
+                  child: switch (alertsAsync) {
+                    AsyncError(:final error) => AppErrorWidget.fromError(
+                      error,
+                      onRetry: () => ref.invalidate(alertsProvider),
+                    ),
+                    AsyncLoading() => const LoadingWidget(
+                      message: 'Loading alerts...',
+                    ),
+                    AsyncData(:final value) => _buildAlertResults(
+                      context,
+                      ref,
+                      value,
+                      selectedSeverity,
+                    ),
+                  },
                 ),
               ),
-        _ => const LoadingWidget(),
-      },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAlertResults(
+    BuildContext context,
+    WidgetRef ref,
+    List<Alert> alerts,
+    AlertSeverity? selectedSeverity,
+  ) {
+    final filtered =
+        alerts
+            .where(
+              (alert) =>
+                  selectedSeverity == null ||
+                  alert.severity == selectedSeverity,
+            )
+            .toList()
+          ..sort((a, b) {
+            final urgency = b.severity.severityRank.compareTo(
+              a.severity.severityRank,
+            );
+            return urgency != 0 ? urgency : b.createdAt.compareTo(a.createdAt);
+          });
+
+    if (alerts.isEmpty) {
+      return const EmptyState(
+        title: 'No alerts',
+        message: 'ICAS will notify you here when a water parameter leaves its safe range.',
+        icon: Icons.notifications_none_rounded,
+      );
+    }
+    if (filtered.isEmpty) {
+      return EmptyState(
+        title: 'No ${selectedSeverity!.name} alerts',
+        message: 'There are no alerts in this category right now.',
+        icon: Icons.notifications_none_rounded,
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () async => ref.invalidate(alertsProvider),
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        itemCount: filtered.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
+        itemBuilder: (context, index) => _AlertCard(
+          alert: filtered[index],
+          onTap: () => _openDetails(context, ref, filtered[index]),
+        ),
+      ),
     );
   }
 
@@ -89,6 +167,31 @@ class AlertsScreen extends ConsumerWidget {
       showDragHandle: true,
       isScrollControlled: true,
       builder: (context) => _AlertDetailsSheet(alert: alert),
+    );
+  }
+}
+
+/// Severity filters shown below the alerts header.
+class _AlertFilterRow extends StatelessWidget {
+  const _AlertFilterRow({required this.selected, required this.onSelected});
+
+  final AlertSeverity? selected;
+  final ValueChanged<AlertSeverity?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: AppSegmentedControl<AlertSeverity?>(
+        options: const [
+          AppSegmentOption(value: null, label: 'All'),
+          AppSegmentOption(value: AlertSeverity.critical, label: 'Critical'),
+          AppSegmentOption(value: AlertSeverity.warning, label: 'Warning'),
+          AppSegmentOption(value: AlertSeverity.info, label: 'Info'),
+        ],
+        selected: selected,
+        onSelected: onSelected,
+      ),
     );
   }
 }
@@ -162,17 +265,18 @@ class _AlertCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Text(
-                          alert.severity.label,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: color,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        StatusBadge(
+                          label: alert.severity.label,
+                          tone: _toneFor(alert.severity),
+                          compact: true,
                         ),
                         Text(
-                          '  \u00B7  ${alert.type.label}  \u00B7  '
+                          '\u00B7  ${alert.type.label}  \u00B7  '
                           '${DateTimeHelper.relative(alert.createdAt)}',
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
@@ -191,10 +295,16 @@ class _AlertCard extends StatelessWidget {
   }
 
   IconData _iconFor(AlertSeverity severity) => switch (severity) {
-        AlertSeverity.info => Icons.info_outline,
-        AlertSeverity.warning => Icons.warning_amber_outlined,
-        AlertSeverity.critical => Icons.error_outline,
-      };
+    AlertSeverity.info => Icons.info_outline,
+    AlertSeverity.warning => Icons.warning_amber_outlined,
+    AlertSeverity.critical => Icons.error_outline,
+  };
+
+  StatusTone _toneFor(AlertSeverity severity) => switch (severity) {
+    AlertSeverity.info => StatusTone.info,
+    AlertSeverity.warning => StatusTone.warning,
+    AlertSeverity.critical => StatusTone.critical,
+  };
 }
 
 /// Full alert including the recommended action.
@@ -206,7 +316,6 @@ class _AlertDetailsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = AppColors.forSeverity(alert.severity);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
@@ -216,19 +325,14 @@ class _AlertDetailsSheet extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceForSeverity(alert.severity),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  alert.severity.label,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+              StatusBadge(
+                label: alert.severity.label,
+                tone: switch (alert.severity) {
+                  AlertSeverity.info => StatusTone.info,
+                  AlertSeverity.warning => StatusTone.warning,
+                  AlertSeverity.critical => StatusTone.critical,
+                },
+                compact: true,
               ),
               const SizedBox(width: 8),
               Text(

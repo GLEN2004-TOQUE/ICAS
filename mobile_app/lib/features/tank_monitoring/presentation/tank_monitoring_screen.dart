@@ -1,163 +1,250 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
-import '../../../core/constants/app_constants.dart';
-import '../../../core/providers/app_providers.dart';
+
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../core/utils/date_time_helper.dart';
 import '../../../domain/entities/sensor_reading.dart';
+import '../../../shared/widgets/app_segmented_control.dart';
 import '../../../shared/widgets/error_widget.dart';
 import '../../../shared/widgets/loading_widget.dart';
+import '../../../shared/widgets/section_header.dart';
+import '../../../shared/widgets/sensor_trend_chart.dart';
+import '../../../shared/widgets/status_badge.dart';
+import '../../../shared/widgets/tank_page_header.dart';
 import '../../dashboard/presentation/dashboard_controller.dart';
-import '../../dashboard/presentation/widgets/connection_status.dart';
+import '../../sensor_history/presentation/sensor_history_controller.dart';
 
-/// Detailed live view of each parameter.
-///
-/// Where the dashboard answers "is anything wrong?", this screen answers "how
-/// close to the limit is each reading?" by drawing the value's position inside
-/// its configured safe range. It reuses [latestReadingProvider], so both screens
-/// always show the same numbers.
+/// Live parameter trends with an at-a-glance current value and summary.
 class TankMonitoringScreen extends ConsumerWidget {
   const TankMonitoringScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final readingAsync = ref.watch(latestReadingProvider);
-    final tankName = ref.watch(currentTankNameProvider);
+    final historyAsync = ref.watch(sensorHistoryProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Monitoring'),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 16),
-            child: Center(child: ConnectionStatusBadge()),
+      body: SafeArea(
+        child: Column(
+          children: [
+            const TankPageHeader(
+              title: 'Monitoring',
+              subtitle: 'Live water-quality trends',
+            ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppSpacing.maxContentWidth,
+                  ),
+                  child: switch (readingAsync) {
+                    AsyncError(:final error) => AppErrorWidget.fromError(
+                      error,
+                      onRetry: () => ref.invalidate(latestReadingProvider),
+                    ),
+                    AsyncLoading() => const LoadingWidget(
+                      message: 'Loading readings...',
+                    ),
+                    AsyncData(value: null) => const LoadingWidget(
+                      message: 'Waiting for the first sensor reading...',
+                    ),
+                    AsyncData(:final value) => switch (historyAsync) {
+                      AsyncError(:final error) => AppErrorWidget.fromError(
+                        error,
+                        onRetry: () => ref.invalidate(sensorHistoryProvider),
+                      ),
+                      _ => _MonitoringBody(
+                        currentReading: value!,
+                        readings: historyAsync.value ?? [value],
+                      ),
+                    },
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MonitoringBody extends ConsumerWidget {
+  const _MonitoringBody({required this.currentReading, required this.readings});
+
+  final SensorReading currentReading;
+  final List<SensorReading> readings;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selected = ref.watch(selectedMonitoringParameterProvider);
+    final trendReadings = MonitoringChartCard.last24Hours(readings);
+    final values = trendReadings.map((item) => item.valueOf(selected)).toList();
+    final lowest = values.isEmpty
+        ? currentReading.valueOf(selected)
+        : values.reduce((a, b) => a < b ? a : b);
+    final highest = values.isEmpty
+        ? currentReading.valueOf(selected)
+        : values.reduce((a, b) => a > b ? a : b);
+    final average = values.isEmpty
+        ? currentReading.valueOf(selected)
+        : values.reduce((a, b) => a + b) / values.length;
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(latestReadingProvider);
+        ref.invalidate(sensorHistoryProvider);
+      },
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.screenHorizontal,
+          0,
+          AppSpacing.screenHorizontal,
+          AppSpacing.lg,
+        ),
+        children: [
+          const SectionHeader(
+            title: 'Sensor',
+            subtitle: 'Choose a parameter to inspect',
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          AppSegmentedControl<SensorParameter>(
+            options: SensorParameter.values
+                .map(
+                  (parameter) => AppSegmentOption(
+                    value: parameter,
+                    label: _shortFilterLabel(parameter),
+                  ),
+                )
+                .toList(growable: false),
+            selected: selected,
+            onSelected: (parameter) =>
+                ref.read(selectedMonitoringParameterProvider.notifier).state =
+                    parameter,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          _CurrentReadingCard(reading: currentReading, parameter: selected),
+          const SizedBox(height: AppSpacing.lg),
+          const SectionHeader(
+            title: 'Trend',
+            subtitle: 'Readings plotted against time',
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          MonitoringChartCard(readings: readings, parameter: selected),
+          const SizedBox(height: AppSpacing.lg),
+          const SectionHeader(
+            title: '24-hour summary',
+            subtitle: 'Lowest, average, and highest recorded values',
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _SummaryStrip(
+            parameter: selected,
+            lowest: lowest,
+            average: average,
+            highest: highest,
           ),
         ],
       ),
-      body: switch (readingAsync) {
-        AsyncError(:final error) => AppErrorWidget.fromError(
-            error,
-            onRetry: () => ref.invalidate(latestReadingProvider),
-          ),
-        AsyncData(value: null) => const LoadingWidget(
-            message: 'Waiting for the first sensor reading...',
-          ),
-        AsyncLoading() => const LoadingWidget(message: 'Loading readings...'),
-        AsyncData(:final value) => _MonitoringBody(
-            reading: value!,
-            tankName: tankName,
-          ),
-        _ => const LoadingWidget(),
-      },
     );
   }
+
+  static String _shortFilterLabel(SensorParameter parameter) =>
+      switch (parameter) {
+        SensorParameter.temperature => 'Temp',
+        SensorParameter.ph => 'pH',
+        SensorParameter.turbidity => 'Turbidity',
+        SensorParameter.waterLevel => 'Level',
+      };
 }
 
-class _MonitoringBody extends StatelessWidget {
-  const _MonitoringBody({required this.reading, required this.tankName});
+class _CurrentReadingCard extends StatelessWidget {
+  const _CurrentReadingCard({required this.reading, required this.parameter});
 
   final SensorReading reading;
-  final String tankName;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      children: [
-        Text(
-          tankName,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          'Updated ${DateTimeHelper.relative(reading.recordedAt)}',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 16),
-        for (final parameter in SensorParameter.values) ...[
-          _ParameterDetailCard(parameter: parameter, reading: reading),
-          const SizedBox(height: 12),
-        ],
-        const _MonitoringFootnote(),
-      ],
-    );
-  }
-}
-
-/// One expanded card: value, status, safe range and a position bar.
-class _ParameterDetailCard extends StatelessWidget {
-  const _ParameterDetailCard({required this.parameter, required this.reading});
-
   final SensorParameter parameter;
-  final SensorReading reading;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final value = reading.valueOf(parameter);
     final status = reading.statusOf(parameter);
+    final value = reading
+        .valueOf(parameter)
+        .toStringAsFixed(parameter.decimals);
     final threshold = parameter.threshold;
-    final color = AppColors.forStatus(status);
+    final unit = parameter.unit;
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(
-                  SensorIcons.forParameter(parameter),
-                  color: theme.colorScheme.primary,
-                  size: 20,
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: AppColors.blueSurface,
+                    borderRadius: BorderRadius.circular(AppRadius.small),
+                  ),
+                  child: Icon(
+                    SensorIcons.forParameter(parameter),
+                    size: 20,
+                    color: theme.colorScheme.primary,
+                  ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
-                  child: Text(
-                    parameter.label,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(parameter.label, style: theme.textTheme.titleSmall),
+                      Text(
+                        'Current reading',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                Text(
-                  reading.formattedValue(parameter),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: color,
-                  ),
-                ),
+                StatusBadge.sensor(status),
               ],
             ),
-            const SizedBox(height: 14),
-            _RangeBar(parameter: parameter, value: value, color: color),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.md),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
               children: [
-                Expanded(
-                  child: Text(
-                    'Safe range: ${_format(threshold.normalMin)} to '
-                    '${_format(threshold.normalMax)}'
-                    '${parameter.unit.isEmpty ? '' : ' ${parameter.unit}'}',
-                    style: theme.textTheme.bodySmall?.copyWith(
+                Text(value, style: theme.textTheme.displaySmall),
+                if (unit.isNotEmpty) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    unit,
+                    style: theme.textTheme.titleMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
+                ],
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Wrap(
+              spacing: AppSpacing.md,
+              runSpacing: AppSpacing.xs,
+              children: [
+                _MetadataLabel(
+                  icon: Icons.schedule_outlined,
+                  text:
+                      'Updated ${DateTimeHelper.relative(reading.recordedAt)}',
                 ),
-                Text(
-                  status.label,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.w700,
-                  ),
+                _MetadataLabel(
+                  icon: Icons.check_circle_outline,
+                  text:
+                      'Safe ${threshold.normalMin.toStringAsFixed(parameter.decimals)}–${threshold.normalMax.toStringAsFixed(parameter.decimals)}${unit.isEmpty ? '' : ' $unit'}',
                 ),
               ],
             ),
@@ -166,130 +253,133 @@ class _ParameterDetailCard extends StatelessWidget {
       ),
     );
   }
-
-  String _format(double value) =>
-      value.toStringAsFixed(parameter.decimals == 0 ? 0 : 1);
 }
 
-/// Horizontal bar showing where the value sits between the warning limits.
-///
-/// A bar is used rather than a chart because it answers the farmer's real
-/// question — "am I close to trouble?" — at a glance, and needs no extra
-/// charting package.
-class _RangeBar extends StatelessWidget {
-  const _RangeBar({
-    required this.parameter,
-    required this.value,
-    required this.color,
-  });
+class _MetadataLabel extends StatelessWidget {
+  const _MetadataLabel({required this.icon, required this.text});
 
-  final SensorParameter parameter;
-  final double value;
-  final Color color;
+  final IconData icon;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final threshold = parameter.threshold;
-
-    // The bar spans the warning band, so the normal band appears as a green
-    // window inside it. A small margin keeps a critical value visible at the
-    // very edge instead of clipped away.
-    final span = threshold.warningMax - threshold.warningMin;
-    final safeSpan = span <= 0 ? 1.0 : span;
-    final position = ((value - threshold.warningMin) / safeSpan).clamp(0.0, 1.0);
-
-    final normalStart =
-        ((threshold.normalMin - threshold.warningMin) / safeSpan).clamp(0.0, 1.0);
-    final normalEnd =
-        ((threshold.normalMax - threshold.warningMin) / safeSpan).clamp(0.0, 1.0);
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-
-        return SizedBox(
-          height: 26,
-          child: Stack(
-            children: [
-              // Full warning-to-warning track.
-              Align(
-                alignment: Alignment.topCenter,
-                child: Container(
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                ),
-              ),
-              // The normal window.
-              Positioned(
-                left: normalStart * width,
-                width: (normalEnd - normalStart) * width,
-                child: Container(
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: AppColors.statusNormal.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                ),
-              ),
-              // Current value marker, nudged left by half its width so it is
-              // centred on the true position.
-              Positioned(
-                left: (position * width - 7).clamp(0.0, width - 14),
-                top: -2,
-                child: Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: theme.colorScheme.surface, width: 2),
-                  ),
-                ),
-              ),
-            ],
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: theme.colorScheme.onSurfaceVariant),
+        const SizedBox(width: 5),
+        Text(
+          text,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 }
 
-class _MonitoringFootnote extends StatelessWidget {
-  const _MonitoringFootnote();
+class _SummaryStrip extends StatelessWidget {
+  const _SummaryStrip({
+    required this.parameter,
+    required this.lowest,
+    required this.average,
+    required this.highest,
+  });
+
+  final SensorParameter parameter;
+  final double lowest;
+  final double average;
+  final double highest;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
         child: Row(
           children: [
-            Icon(
-              Icons.info_outline,
-              size: 18,
-              color: theme.colorScheme.onSurfaceVariant,
+            _SummaryValue(
+              label: 'Lowest',
+              value: lowest.toStringAsFixed(parameter.decimals),
+              unit: parameter.unit,
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Readings update every '
-                '${AppDurations.mockReadingInterval.inSeconds} seconds from a '
-                'simulated sensor node. Connect the ESP32 to replace them with '
-                'real measurements.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
+            const _SummaryDivider(),
+            _SummaryValue(
+              label: 'Average',
+              value: average.toStringAsFixed(parameter.decimals),
+              unit: parameter.unit,
+            ),
+            const _SummaryDivider(),
+            _SummaryValue(
+              label: 'Highest',
+              value: highest.toStringAsFixed(parameter.decimals),
+              unit: parameter.unit,
             ),
           ],
         ),
       ),
     );
   }
+}
+
+class _SummaryValue extends StatelessWidget {
+  const _SummaryValue({
+    required this.label,
+    required this.value,
+    required this.unit,
+  });
+
+  final String label;
+  final String value;
+  final String unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text.rich(
+              TextSpan(
+                text: value,
+                style: theme.textTheme.titleLarge,
+                children: [
+                  if (unit.isNotEmpty)
+                    TextSpan(
+                      text: ' $unit',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+              maxLines: 1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryDivider extends StatelessWidget {
+  const _SummaryDivider();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 1,
+    height: 42,
+    color: Theme.of(context).colorScheme.outlineVariant,
+  );
 }

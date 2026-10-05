@@ -13,10 +13,6 @@ class GetSensorHistory {
     int limit = AppLimits.historyPageSize,
     int offset = 0,
   }) {
-    return _repository.getHistory(
-      tankId: tankId,
-      limit: limit,
-      offset: offset,
-    );
+    return _repository.getHistory(tankId: tankId, limit: limit, offset: offset);
   }
 }

@@ -13,10 +13,12 @@ class DateTimeHelper {
   static final DateFormat _dateTimeFormat = DateFormat('d MMM yyyy, h:mm a');
 
   /// `2:45 PM`
-  static String formatTime(DateTime value) => _timeFormat.format(value.toLocal());
+  static String formatTime(DateTime value) =>
+      _timeFormat.format(value.toLocal());
 
   /// `12 Sep 2026`
-  static String formatDate(DateTime value) => _dateFormat.format(value.toLocal());
+  static String formatDate(DateTime value) =>
+      _dateFormat.format(value.toLocal());
 
   /// `12 Sep 2026, 2:45 PM`
   static String formatDateTime(DateTime value) =>

@@ -93,7 +93,8 @@ class SensorReadingModel extends SensorReading {
       ph: _toDouble(payload['ph']),
       turbidity: _toDouble(payload['turbidity']),
       waterLevel: _toDouble(payload['water_level']),
-      recordedAt: DateTime.tryParse(payload['timestamp'] as String? ?? '') ??
+      recordedAt:
+          DateTime.tryParse(payload['timestamp'] as String? ?? '') ??
           DateTime.now(),
       syncStatus: SyncStatus.pending,
     );
@@ -152,16 +153,16 @@ class SensorReadingModel extends SensorReading {
   }
 
   static String syncStatusToStorage(SyncStatus status) => switch (status) {
-        SyncStatus.pending => SyncStatusValue.pending,
-        SyncStatus.synced => SyncStatusValue.synced,
-        SyncStatus.failed => SyncStatusValue.failed,
-      };
+    SyncStatus.pending => SyncStatusValue.pending,
+    SyncStatus.synced => SyncStatusValue.synced,
+    SyncStatus.failed => SyncStatusValue.failed,
+  };
 
   static SyncStatus _syncStatusFromStorage(String? value) => switch (value) {
-        SyncStatusValue.synced => SyncStatus.synced,
-        SyncStatusValue.failed => SyncStatus.failed,
-        _ => SyncStatus.pending,
-      };
+    SyncStatusValue.synced => SyncStatus.synced,
+    SyncStatusValue.failed => SyncStatus.failed,
+    _ => SyncStatus.pending,
+  };
 
   /// SQLite returns `REAL` as double, but JSON may deliver an int, so both are
   /// accepted and anything unusable becomes 0 rather than crashing the app.

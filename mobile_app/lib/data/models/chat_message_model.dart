@@ -51,7 +51,10 @@ class ChatMessageModel extends ChatMessage {
   }
 
   /// Creates a reply from the assistant.
-  factory ChatMessageModel.fromAssistant(String text, {bool isPending = false}) {
+  factory ChatMessageModel.fromAssistant(
+    String text, {
+    bool isPending = false,
+  }) {
     return ChatMessageModel(
       uuid: _uuidGenerator.v4(),
       sender: ChatSender.assistant,

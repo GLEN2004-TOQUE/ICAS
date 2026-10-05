@@ -25,9 +25,9 @@ class AlertRepositoryImpl implements AlertRepository {
     required AlertLocalDataSource localDataSource,
     required FirebaseAlertDataSource remoteDataSource,
     required MqttService mqttService,
-  })  : _local = localDataSource,
-        _remote = remoteDataSource,
-        _mqtt = mqttService;
+  }) : _local = localDataSource,
+       _remote = remoteDataSource,
+       _mqtt = mqttService;
 
   final AlertLocalDataSource _local;
   final FirebaseAlertDataSource _remote;
