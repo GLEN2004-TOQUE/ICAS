@@ -1,79 +1,130 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
+
 import '../../core/constants/firebase_constants.dart';
 import '../../core/errors/exceptions.dart';
 import '../models/sensor_reading_model.dart';
 
-/// Uploads readings to Cloud Firestore — once Firebase is configured.
+/// Live and historical sensor data in Cloud Firestore.
 ///
-/// This class intentionally imports **no** Firebase package. Adding
-/// `cloud_firestore` before `google-services.json` and `firebase_options.dart`
-/// exist would make the app crash on launch, and the brief requires ICAS to
-/// start without Firebase.
-///
-/// [isConfigured] is the switch the sync service checks. While it is `false`
-/// the sync service reports "nothing uploaded" instead of failing, so the
-/// offline-first flow can be demonstrated today.
-///
-/// TO IMPLEMENT LATER
-/// 1. `flutterfire configure` to generate `lib/firebase_options.dart`.
-/// 2. Add `firebase_core` and `cloud_firestore` to pubspec.yaml.
-/// 3. `await Firebase.initializeApp(...)` in `main.dart`, inside a try/catch so
-///    a missing config still cannot stop the app.
-/// 4. Replace each `throw` below with the real Firestore call shown in the
-///    comments and flip [isConfigured] to `true`.
+/// The ESP32 may overwrite `tanks/{tankId}` every few seconds. History and
+/// phone uploads live under `tanks/{tankId}/readings/{uuid}`. Either path is
+/// enough for the dashboard — the parent tank document is often a virtual
+/// placeholder that only exists to hold the sub-collection.
 class FirebaseSensorDataSource {
   const FirebaseSensorDataSource();
 
-  /// Flip to `true` only after steps 1-4 above are complete.
-  bool get isConfigured => false;
+  bool get isConfigured => Firebase.apps.isNotEmpty;
 
-  /// Writes one reading to `tanks/{tankId}/readings/{uuid}`.
+  DocumentReference<Map<String, dynamic>> _latest(String tankId) {
+    return FirebaseFirestore.instance
+        .collection(FirestoreCollections.tanks)
+        .doc(tankId);
+  }
+
+  CollectionReference<Map<String, dynamic>> _readings(String tankId) {
+    return _latest(tankId).collection(FirestoreCollections.readings);
+  }
+
+  /// Live feed from the tank document and/or the newest readings row.
   ///
-  /// The reading's `uuid` becomes the document id, which makes the upload
-  /// idempotent: re-uploading the same reading overwrites its own document
-  /// instead of creating a duplicate. That property is what allows the sync
-  /// service to retry safely after a dropped connection.
-  ///
-  /// Planned implementation:
-  /// ```dart
-  /// await FirebaseFirestore.instance
-  ///     .collection(FirestoreCollections.readingsPath(reading.tankId))
-  ///     .doc(reading.uuid)
-  ///     .set(reading.toFirestore());
-  /// ```
+  /// Listening only to `tanks/{tankId}` misses data when that document is
+  /// virtual (sub-collections exist, but the parent has no fields). The
+  /// readings query covers that case and still receives ESP32 history uploads.
+  Stream<SensorReadingModel> watchLatest(String tankId) {
+    late final StreamController<SensorReadingModel> controller;
+    StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? tankSub;
+    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? readingsSub;
+
+    controller = StreamController<SensorReadingModel>(
+      onListen: () {
+        tankSub = _latest(tankId).snapshots().listen((doc) {
+          if (!doc.exists) return;
+          final data = doc.data();
+          if (data == null) return;
+          _addReading(controller, data, id: doc.id);
+        }, onError: controller.addError);
+
+        readingsSub = _readings(tankId)
+            .orderBy('recorded_at', descending: true)
+            .limit(1)
+            .snapshots()
+            .listen((snapshot) {
+              if (snapshot.docs.isEmpty) return;
+              final doc = snapshot.docs.first;
+              _addReading(controller, doc.data(), id: doc.id);
+            }, onError: controller.addError);
+      },
+      onCancel: () async {
+        await tankSub?.cancel();
+        await readingsSub?.cancel();
+      },
+    );
+
+    return controller.stream;
+  }
+
   Future<void> upload(SensorReadingModel reading) async {
-    throw const ServerException(
-      'Firebase is not configured yet, so readings stay on this device.',
-    );
+    try {
+      await _readings(
+        reading.tankId,
+      ).doc(reading.uuid).set(reading.toFirestore());
+    } on FirebaseException catch (error) {
+      throw ServerException(error.message ?? 'Firestore upload failed.');
+    }
   }
 
-  /// Uploads a batch in one Firestore `WriteBatch` (max 500 operations).
-  ///
-  /// Planned implementation:
-  /// ```dart
-  /// final batch = FirebaseFirestore.instance.batch();
-  /// for (final reading in readings) {
-  ///   final ref = FirebaseFirestore.instance
-  ///       .collection(FirestoreCollections.readingsPath(reading.tankId))
-  ///       .doc(reading.uuid);
-  ///   batch.set(ref, reading.toFirestore());
-  /// }
-  /// await batch.commit();
-  /// ```
   Future<void> uploadBatch(List<SensorReadingModel> readings) async {
-    throw const ServerException(
-      'Firebase is not configured yet, so readings stay on this device.',
-    );
+    if (readings.isEmpty) return;
+
+    try {
+      final batch = FirebaseFirestore.instance.batch();
+      for (final reading in readings) {
+        batch.set(
+          _readings(reading.tankId).doc(reading.uuid),
+          reading.toFirestore(),
+        );
+      }
+      await batch.commit();
+    } on FirebaseException catch (error) {
+      throw ServerException(error.message ?? 'Firestore batch upload failed.');
+    }
   }
 
-  /// Pulls readings recorded by another device, used when a farmer installs
-  /// ICAS on a second phone.
-  ///
-  /// Planned implementation: query
-  /// [FirestoreCollections.readingsPath] ordered by `recorded_at` descending.
   Future<List<SensorReadingModel>> fetchRecent(
     String tankId, {
     int limit = 50,
   }) async {
-    throw const ServerException('Firebase is not configured yet.');
+    try {
+      final snapshot = await _readings(tankId)
+          .orderBy('recorded_at', descending: true)
+          .limit(limit)
+          .get();
+
+      return snapshot.docs
+          .map(
+            (doc) => SensorReadingModel.fromFirestore(doc.data(), id: doc.id),
+          )
+          .toList();
+    } on FirebaseException catch (error) {
+      throw ServerException(error.message ?? 'Firestore fetch failed.');
+    } on ParsingException {
+      rethrow;
+    }
+  }
+
+  void _addReading(
+    StreamController<SensorReadingModel> controller,
+    Map<String, dynamic> data, {
+    required String id,
+  }) {
+    if (controller.isClosed) return;
+    try {
+      controller.add(SensorReadingModel.fromFirestore(data, id: id));
+    } on ParsingException catch (error) {
+      controller.addError(error);
+    }
   }
 }

@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/constants/database_constants.dart';
@@ -138,8 +139,32 @@ class SensorReadingModel extends SensorReading {
     };
   }
 
-  /// Converts to the document that will be written to
-  /// `tanks/{tankId}/readings/{uuid}` once Firestore is configured.
+  /// Builds a reading from a Firestore tank or history document.
+  ///
+  /// The ESP32 writes the live document at `tanks/{tankId}` using `timestamp`.
+  /// History rows uploaded by the phone use `recorded_at`.
+  factory SensorReadingModel.fromFirestore(
+    Map<String, dynamic> data, {
+    String? id,
+  }) {
+    final tankId = data['tank_id'] as String? ?? '';
+    if (tankId.isEmpty) {
+      throw const ParsingException('Firestore document is missing "tank_id".');
+    }
+
+    return SensorReadingModel(
+      uuid: data['uuid'] as String? ?? id ?? _uuidGenerator.v4(),
+      tankId: tankId,
+      temperature: _toDouble(data['temperature']),
+      ph: _toDouble(data['ph']),
+      turbidity: _toDouble(data['turbidity']),
+      waterLevel: _toDouble(data['water_level']),
+      recordedAt: _dateFromFirestore(data),
+      syncStatus: SyncStatus.synced,
+    );
+  }
+
+  /// Converts to the document written to `tanks/{tankId}/readings/{uuid}`.
   Map<String, dynamic> toFirestore() {
     return {
       'uuid': uuid,
@@ -171,5 +196,15 @@ class SensorReadingModel extends SensorReading {
     if (value is int) return value.toDouble();
     if (value is String) return double.tryParse(value) ?? 0;
     return 0;
+  }
+
+  static DateTime _dateFromFirestore(Map<String, dynamic> data) {
+    final raw = data['timestamp'] ?? data['recorded_at'];
+    if (raw is Timestamp) return raw.toDate();
+    if (raw is DateTime) return raw;
+    if (raw is String) {
+      return DateTime.tryParse(raw) ?? DateTime.now();
+    }
+    return DateTime.now();
   }
 }

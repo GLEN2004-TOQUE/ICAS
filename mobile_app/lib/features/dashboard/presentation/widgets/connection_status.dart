@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/mqtt/mqtt_config.dart';
 import '../../../../core/mqtt/mqtt_service.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -15,29 +16,46 @@ class MqttStatusLabel extends ConsumerWidget {
     final status =
         ref.watch(mqttStatusProvider).value ??
         MqttConnectionStatus.disconnected;
+    final firebaseConfigured = ref
+        .watch(firebaseSensorDataSourceProvider)
+        .isConfigured;
 
-    final (text, icon, color) = switch (status) {
-      MqttConnectionStatus.connected => (
-        'Sensors connected (simulated)',
-        Icons.sensors,
-        AppColors.statusNormal,
-      ),
-      MqttConnectionStatus.connecting => (
-        'Connecting to sensors...',
-        Icons.sensors,
-        AppColors.statusWarning,
-      ),
-      MqttConnectionStatus.disconnected => (
-        'Sensors disconnected',
-        Icons.sensors_off,
-        theme.colorScheme.onSurfaceVariant,
-      ),
-      MqttConnectionStatus.error => (
-        'Sensor connection failed',
-        Icons.sensors_off,
-        AppColors.statusCritical,
-      ),
-    };
+    final (text, icon, color) = () {
+      if (status != MqttConnectionStatus.connected &&
+          status != MqttConnectionStatus.connecting &&
+          firebaseConfigured) {
+        return (
+          'Sensors connected (Firebase)',
+          Icons.sensors,
+          AppColors.statusNormal,
+        );
+      }
+
+      return switch (status) {
+        MqttConnectionStatus.connected => (
+          MqttConfig.current.enabled
+              ? 'Sensors connected'
+              : 'Sensors connected (simulated)',
+          Icons.sensors,
+          AppColors.statusNormal,
+        ),
+        MqttConnectionStatus.connecting => (
+          'Connecting to sensors...',
+          Icons.sensors,
+          AppColors.statusWarning,
+        ),
+        MqttConnectionStatus.disconnected => (
+          'Sensors disconnected',
+          Icons.sensors_off,
+          theme.colorScheme.onSurfaceVariant,
+        ),
+        MqttConnectionStatus.error => (
+          'Sensor connection failed',
+          Icons.sensors_off,
+          AppColors.statusCritical,
+        ),
+      };
+    }();
 
     return Row(
       children: [

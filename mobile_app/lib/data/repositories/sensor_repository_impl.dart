@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../core/constants/app_constants.dart';
 import '../../core/constants/mqtt_topics.dart';
 import '../../core/errors/exceptions.dart';
@@ -14,7 +16,7 @@ import '../remote/firebase_sensor_data_source.dart';
 /// The rule this class enforces is simple and never bent: **SQLite is the
 /// single source of truth for the UI.** Concretely,
 ///
-///   ESP32 -> MQTT -> saveReading() -> SQLite -> UI
+///   ESP32 -> MQTT or Firestore -> saveReading() -> SQLite -> UI
 ///
 /// A reading coming off MQTT is written to the database *before* it is handed
 /// to the widgets. The screen therefore cannot display a value that would be
@@ -72,24 +74,66 @@ class SensorRepositoryImpl implements SensorRepository {
   }
 
   @override
-  Stream<SensorReading> watchReadings(String tankId) async* {
-    final topic = MqttTopics.readings(MqttTopics.tankNumberFromId(tankId));
+  Stream<SensorReading> watchReadings(String tankId) {
+    return Stream.multi((listener) {
+      final topic = MqttTopics.readings(MqttTopics.tankNumberFromId(tankId));
+      DateTime? lastEmittedAt;
 
-    await for (final message in _mqtt.messages) {
-      if (message.topic != topic) continue;
+      Future<void> persistAndAdd(SensorReadingModel reading) async {
+        if (lastEmittedAt != null &&
+            reading.recordedAt.isAtSameMomentAs(lastEmittedAt!)) {
+          return;
+        }
 
-      try {
-        final reading = SensorReadingModel.fromMqttPayload(message.payload);
-        // Persist first, then emit, so SQLite and the UI cannot disagree.
-        yield await saveReading(reading);
-      } on ParsingException {
-        // One malformed payload must not terminate the live feed.
-        continue;
-      } on CacheFailure {
-        // The database rejected the row; keep listening for the next reading.
-        continue;
+        try {
+          final saved = await saveReading(reading);
+          lastEmittedAt = saved.recordedAt;
+          if (!listener.isClosed) listener.add(saved);
+        } on CacheFailure {
+          return;
+        }
       }
-    }
+
+      final mqttSub = _mqtt.messages.listen((message) {
+        if (message.topic != topic) return;
+        try {
+          unawaited(
+            persistAndAdd(SensorReadingModel.fromMqttPayload(message.payload)),
+          );
+        } on ParsingException {
+          return;
+        }
+      });
+
+      StreamSubscription<SensorReadingModel>? firestoreSub;
+      if (_remote.isConfigured) {
+        // Seed SQLite from existing Firestore history so a phone that never
+        // saw MQTT still shows the latest tank reading immediately.
+        Future<void> seedFromFirestore() async {
+          try {
+            final recent = await _remote.fetchRecent(tankId, limit: 1);
+            if (recent.isNotEmpty) {
+              await persistAndAdd(recent.first);
+            }
+          } on ServerException {
+            return;
+          } on ParsingException {
+            return;
+          }
+        }
+
+        unawaited(seedFromFirestore());
+        firestoreSub = _remote.watchLatest(tankId).listen(
+          (reading) => unawaited(persistAndAdd(reading)),
+          onError: (_) {},
+        );
+      }
+
+      listener.onCancel = () async {
+        await mqttSub.cancel();
+        await firestoreSub?.cancel();
+      };
+    });
   }
 
   @override

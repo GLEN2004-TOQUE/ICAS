@@ -5,7 +5,7 @@ import '../../../core/providers/app_providers.dart';
 import '../../../data/models/chat_message_model.dart';
 import '../../../domain/entities/chat_message.dart';
 
-/// Holds the ICAS Assistant conversation.
+/// Holds the ICAS BOT conversation.
 ///
 /// This file is an addition to the requested structure: the chat is the only
 /// screen with genuine mutable state (a growing message list plus a "thinking"
@@ -55,7 +55,8 @@ class ChatController extends AsyncNotifier<List<ChatMessage>> {
         ...history,
         userMessage,
         ChatMessageModel.fromAssistant(
-          'Sorry, I could not answer that just now. Please try again.',
+          'Sorry, something went wrong on my side. Please try again, '
+          'or rephrase your question.',
         ),
       ]);
       // Still surface it for debugging without discarding the messages.

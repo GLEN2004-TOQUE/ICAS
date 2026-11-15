@@ -21,7 +21,9 @@ import '../../services/background_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/sync_service.dart';
 import '../constants/app_constants.dart';
+import '../mqtt/mqtt_config.dart';
 import '../mqtt/mqtt_service.dart';
+import '../mqtt/real_mqtt_service.dart';
 import '../network/connectivity_service.dart';
 import '../network/network_info.dart';
 
@@ -81,16 +83,22 @@ final isOnlineProvider = StreamProvider<bool>((ref) async* {
 
 /// The MQTT transport.
 ///
-/// [SimulatedMqttService] plays the part of the ESP32 and the broker, so the
-/// app has live-looking data with no hardware. When the real broker exists,
-/// swap the constructor here for `RealMqttService` — guarded by
-/// `MqttConfig.current.enabled` — and nothing else in the app changes.
+/// Live ESP32 readings are used when [MqttConfig.enabled] is true. Otherwise
+/// [SimulatedMqttService] keeps the screens populated without hardware.
 final mqttServiceProvider = Provider<MqttService>((ref) {
-  final service = SimulatedMqttService(
-    tankId: ref.watch(currentTankIdProvider),
-  );
+  final tankId = ref.watch(currentTankIdProvider);
 
-  // Fire-and-forget: the UI reacts to the status stream rather than waiting.
+  if (MqttConfig.current.enabled) {
+    final service = RealMqttService(
+      config: MqttConfig.current,
+      tankId: tankId,
+    );
+    service.connect();
+    ref.onDispose(service.dispose);
+    return service;
+  }
+
+  final service = SimulatedMqttService(tankId: tankId);
   service.connect();
   ref.onDispose(service.dispose);
   return service;

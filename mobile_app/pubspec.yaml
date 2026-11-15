@@ -40,6 +40,9 @@ dependencies:
   uuid: ^4.6.0
   path: ^1.9.1
   firebase_core: ^4.15.0
+  cloud_firestore: ^6.1.2
+  mqtt_client: ^10.11.9
+  flutter_mjpeg: ^2.0.4
 
 dev_dependencies:
   flutter_test:

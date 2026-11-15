@@ -15,7 +15,7 @@ import 'firebase_options.dart';
 /// * **SQLite** is not opened here. The database opens lazily on first use, so a
 ///   platform without a SQLite implementation still reaches the dashboard.
 /// * **Firebase** is initialised with the generated platform configuration.
-/// * **MQTT** connects through a simulated service that never touches a socket.
+/// * **MQTT** and **Firestore** both feed live ESP32 readings into SQLite.
 /// * Services are started *after* the first frame, so a slow start-up cannot
 ///   delay the UI appearing.
 Future<void> main() async {

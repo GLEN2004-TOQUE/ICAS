@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/mqtt/mqtt_config.dart';
 import '../../../core/mqtt/mqtt_service.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_colors.dart';
@@ -30,7 +31,13 @@ class DashboardScreen extends ConsumerWidget {
     final mqttStatus =
         ref.watch(mqttStatusProvider).value ??
         MqttConnectionStatus.disconnected;
-    final connection = _connectionPresentation(mqttStatus);
+    final firebaseConfigured = ref
+        .watch(firebaseSensorDataSourceProvider)
+        .isConfigured;
+    final connection = _connectionPresentation(
+      mqttStatus,
+      firebaseConfigured: firebaseConfigured,
+    );
 
     return Scaffold(
       body: SafeArea(
@@ -109,29 +116,47 @@ class DashboardScreen extends ConsumerWidget {
   }
 
   _ConnectionPresentation _connectionPresentation(
-    MqttConnectionStatus status,
-  ) => switch (status) {
-    MqttConnectionStatus.connected => const _ConnectionPresentation(
-      label: 'Online',
-      description: 'Live sensor feed active (simulated)',
-      tone: StatusTone.normal,
-    ),
-    MqttConnectionStatus.connecting => const _ConnectionPresentation(
-      label: 'Connecting',
-      description: 'Establishing sensor connection',
-      tone: StatusTone.warning,
-    ),
-    MqttConnectionStatus.disconnected => const _ConnectionPresentation(
-      label: 'Offline',
-      description: 'Showing readings stored on this device',
-      tone: StatusTone.neutral,
-    ),
-    MqttConnectionStatus.error => const _ConnectionPresentation(
-      label: 'Error',
-      description: 'Sensor connection needs attention',
-      tone: StatusTone.critical,
-    ),
-  };
+    MqttConnectionStatus status, {
+    required bool firebaseConfigured,
+  }) {
+    // MQTT is preferred when it works, but remote phones often rely on
+    // Firestore alone. Do not surface an MQTT failure as a sensor-network
+    // error when Firebase is already feeding live readings.
+    if (status != MqttConnectionStatus.connected &&
+        status != MqttConnectionStatus.connecting &&
+        firebaseConfigured) {
+      return const _ConnectionPresentation(
+        label: 'Online',
+        description: 'Live sensor feed via Firebase',
+        tone: StatusTone.normal,
+      );
+    }
+
+    return switch (status) {
+      MqttConnectionStatus.connected => _ConnectionPresentation(
+        label: 'Online',
+        description: MqttConfig.current.enabled
+            ? 'Live ESP32 sensor feed active'
+            : 'Live sensor feed active (simulated)',
+        tone: StatusTone.normal,
+      ),
+      MqttConnectionStatus.connecting => const _ConnectionPresentation(
+        label: 'Connecting',
+        description: 'Establishing sensor connection',
+        tone: StatusTone.warning,
+      ),
+      MqttConnectionStatus.disconnected => const _ConnectionPresentation(
+        label: 'Offline',
+        description: 'Showing readings stored on this device',
+        tone: StatusTone.neutral,
+      ),
+      MqttConnectionStatus.error => const _ConnectionPresentation(
+        label: 'Error',
+        description: 'Sensor connection needs attention',
+        tone: StatusTone.critical,
+      ),
+    };
+  }
 }
 
 class _ConnectionPresentation {

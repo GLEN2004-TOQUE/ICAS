@@ -11,7 +11,7 @@ enum ChatSender {
   }
 }
 
-/// One line in the ICAS Assistant conversation.
+/// One line in the ICAS BOT conversation.
 ///
 /// [isPending] marks the "thinking" placeholder shown while an answer is being
 /// produced. Today that wait is instant and local; later it will be the round

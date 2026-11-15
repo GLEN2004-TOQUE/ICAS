@@ -4,6 +4,7 @@ import '../../core/constants/app_constants.dart';
 import '../../domain/entities/alert.dart';
 import '../../domain/entities/molting_event.dart';
 import '../../domain/entities/sensor_reading.dart';
+import '../chatbot/icas_bot_engine.dart';
 import '../models/alert_model.dart';
 import '../models/chat_message_model.dart';
 import '../models/molting_event_model.dart';
@@ -134,12 +135,9 @@ class MockData {
     ];
   }
 
-  /// The message the assistant opens the conversation with.
+  /// The message ICAS BOT opens the conversation with.
   static ChatMessageModel chatGreeting() {
-    return ChatMessageModel.fromAssistant(
-      'Hello! I am the ICAS Assistant. Ask me about your tank, for example '
-      '"What is the current pH?" or "How is my tank?".',
-    );
+    return ChatMessageModel.fromAssistant(IcasBotEngine.openingGreeting());
   }
 
   /// Placeholder camera result until the YOLO model exists.

@@ -7,7 +7,7 @@ import '../../../shared/widgets/tank_page_header.dart';
 import 'chatbot_controller.dart';
 import 'widgets/chat_bubble.dart';
 
-/// The ICAS Assistant chat screen.
+/// The ICAS BOT chat screen.
 ///
 /// Answers currently come from the local rule engine in
 /// `ChatbotRepositoryImpl`, which reads the newest reading out of SQLite. The
@@ -59,7 +59,7 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
         child: Column(
           children: [
             TankPageHeader(
-              title: 'ICAS Assistant',
+              title: 'ICAS BOT',
               action: PopupMenuButton<String>(
                 tooltip: 'Chat actions',
                 icon: const Icon(Icons.more_horiz_rounded),
@@ -164,7 +164,7 @@ class _MessageInput extends StatelessWidget {
               minLines: 1,
               maxLines: 4,
               decoration: const InputDecoration(
-                hintText: 'Ask about your tank...',
+                hintText: 'Ask ICAS BOT...',
                 isDense: true,
                 contentPadding: EdgeInsets.symmetric(
                   horizontal: 14,

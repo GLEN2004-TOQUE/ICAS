@@ -7,7 +7,7 @@ import '../../core/errors/exceptions.dart';
 import '../mock/mock_data.dart';
 import '../models/chat_message_model.dart';
 
-/// Stores the ICAS Assistant conversation so it survives app restarts.
+/// Stores the ICAS BOT conversation so it survives app restarts.
 ///
 /// Same seed-then-fallback pattern as the other local data sources. The seed
 /// here is only the assistant's greeting; the rest of the conversation is

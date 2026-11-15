@@ -1,16 +1,14 @@
-/// Connection settings for the future MQTT broker.
+/// Connection settings for the MQTT broker that the ESP32 publishes to.
 ///
-/// [enabled] is `false` for this prototype. While it is false the app uses
-/// [SimulatedMqttService] and never opens a socket, which is what lets ICAS
-/// run with no broker, no ESP32 and no network at all.
+/// [enabled] is `true` so the phone shows live tank readings. Set it back to
+/// `false` to use [SimulatedMqttService] without hardware.
 ///
-/// To go live later: add the `mqtt_client` package, set [enabled] to `true`,
-/// fill in [brokerHost], and implement the real client described in
-/// `mqtt_service.dart`.
+/// [brokerHost] must match `MQTT_BROKER` in
+/// `firmware/icas_water_monitor/icas_water_monitor.ino`.
 class MqttConfig {
   const MqttConfig({
-    this.enabled = false,
-    this.brokerHost = 'localhost',
+    this.enabled = true,
+    this.brokerHost = 'broker.hivemq.com',
     this.brokerPort = 1883,
     this.clientIdPrefix = 'icas_mobile',
     this.username,
@@ -22,7 +20,7 @@ class MqttConfig {
   /// Master switch. `false` keeps the app in simulated mode.
   final bool enabled;
 
-  /// Hostname or IP of the Mosquitto broker on the local network.
+  /// Hostname or IP of the MQTT broker. Must match the ESP32 firmware.
   final String brokerHost;
 
   /// 1883 for plain MQTT, 8883 once TLS is configured.

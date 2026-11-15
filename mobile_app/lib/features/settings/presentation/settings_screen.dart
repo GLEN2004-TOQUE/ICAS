@@ -106,30 +106,35 @@ class SettingsScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.sm),
               _SettingsGroup(
                 children: [
-                  const _IntegrationTile(
+                  _IntegrationTile(
                     icon: Icons.sensors_outlined,
                     title: 'ESP32 sensor node',
-                    status: 'Simulated',
-                    detail: 'A timer generates readings until hardware is connected.',
-                    tone: StatusTone.info,
+                    status: MqttConfig.current.enabled ? 'Live MQTT' : 'Simulated',
+                    detail: MqttConfig.current.enabled
+                        ? 'Readings arrive from the ESP32 over MQTT.'
+                        : 'A timer generates readings until hardware is connected.',
+                    tone: MqttConfig.current.enabled
+                        ? StatusTone.normal
+                        : StatusTone.info,
                   ),
                   _IntegrationTile(
                     icon: Icons.hub_outlined,
                     title: 'MQTT broker',
                     status: MqttConfig.current.enabled ? 'Enabled' : 'Disabled',
-                    detail:
-                        'Topic: ${MqttTopics.readings(MqttTopics.tankNumberFromId(ref.watch(currentTankIdProvider)))}',
+                    detail: MqttConfig.current.enabled
+                        ? '${MqttConfig.current.brokerHost}:${MqttConfig.current.brokerPort} · ${MqttTopics.readings(MqttTopics.tankNumberFromId(ref.watch(currentTankIdProvider)))}'
+                        : 'Topic: ${MqttTopics.readings(MqttTopics.tankNumberFromId(ref.watch(currentTankIdProvider)))}',
                     tone: MqttConfig.current.enabled
                         ? StatusTone.normal
                         : StatusTone.neutral,
                   ),
-                  const _IntegrationTile(
+                  _IntegrationTile(
                     icon: Icons.cloud_outlined,
                     title: 'Firebase',
-                    status: 'Not set up',
+                    status: 'Firestore live',
                     detail:
-                        'Authentication, Firestore, and messaging are pending.',
-                    tone: StatusTone.neutral,
+                        'tanks/${ref.watch(currentTankIdProvider)} — ESP32 readings stay available anywhere with internet.',
+                    tone: StatusTone.normal,
                   ),
                   const _IntegrationTile(
                     icon: Icons.psychology_outlined,

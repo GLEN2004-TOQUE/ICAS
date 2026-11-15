@@ -1,14 +1,13 @@
-/// Firestore paths and Cloud Messaging topic names for the future backend.
+/// Firestore paths and Cloud Messaging topic names.
 ///
-/// Firebase is deliberately NOT initialised anywhere in this prototype: there
-/// are no `google-services.json` / `firebase_options.dart` files yet, and the
-/// app must start without them. These names exist so the sync service and the
-/// remote data sources can be written against a stable structure today.
+/// Live ESP32 readings may overwrite the tank document:
 ///
-/// Planned Firestore layout:
+///   tanks/tank_001
 ///
-///   users/{uid}
-///   tanks/{tankId}
+/// History, phone uploads, and the usual live feed live in sub-collections.
+/// The parent tank document is often virtual (no fields) — the app still reads
+/// the newest row under `readings`:
+///
 ///   tanks/{tankId}/readings/{uuid}
 ///   tanks/{tankId}/alerts/{uuid}
 ///   tanks/{tankId}/molting_events/{uuid}

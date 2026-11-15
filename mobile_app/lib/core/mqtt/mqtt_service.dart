@@ -160,19 +160,5 @@ class SimulatedMqttService implements MqttService {
   }
 }
 
-/// ---------------------------------------------------------------------------
-/// FUTURE WORK: the real broker client.
-///
-/// When the Mosquitto broker and ESP32 exist, add `mqtt_client` to
-/// pubspec.yaml and create `RealMqttService implements MqttService` here:
-///
-///   1. `MqttServerClient(config.brokerHost, clientId)`
-///   2. `client.keepAlivePeriod = config.keepAliveSeconds`
-///   3. `await client.connect(config.username, config.password)`
-///   4. subscribe to `MqttTopics.subscriptionsFor(tankNumber)`
-///   5. map `client.updates` into [MqttMessage] and add them to [messages]
-///
-/// Then switch on [MqttConfig.enabled] inside `mqttServiceProvider` so the
-/// simulated service is only used when the broker is turned off. No other file
-/// needs to change.
-/// ---------------------------------------------------------------------------
+/// The live broker client lives in `real_mqtt_service.dart`.
+/// `mqttServiceProvider` uses it when [MqttConfig.enabled] is true.

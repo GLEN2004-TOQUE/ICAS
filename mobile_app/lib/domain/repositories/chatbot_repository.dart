@@ -1,6 +1,6 @@
 import '../entities/chat_message.dart';
 
-/// The ICAS Assistant conversation.
+/// The ICAS BOT conversation.
 ///
 /// [ask] hides where the answer comes from. Today it is answered locally by
 /// rules inside `ChatbotRepositoryImpl`. Later the same method will publish the
