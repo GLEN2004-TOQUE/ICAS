@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 
+import 'live_mjpeg_view.dart';
+
+import '../../../core/constants/app_constants.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_time_helper.dart';
@@ -15,13 +19,12 @@ final moltingEventsProvider = Provider<List<MoltingEvent>>((ref) {
   return MockData.seedMoltingEvents(tankId: ref.watch(currentTankIdProvider));
 });
 
-/// Crayfish activity and molting detection.
+/// Crayfish activity and the live Raspberry Pi camera.
 ///
-/// **Deliberately not implemented yet.** Molting detection needs a camera
-/// feeding frames to a YOLO model running in the Python service, and none of
-/// that exists. Rather than fake detections, this screen states plainly that
-/// monitoring is not active and documents the four statuses the finished system
-/// will report.
+/// The picture is the Pi camera feed behind [CameraConfig.streamUrl].
+/// Chrome opens the website. This screen reads the JPEG frames directly,
+/// because the phone's built-in page viewer leaves that box black.
+/// The status cards on this screen are still the in-app history.
 ///
 /// Molting matters for a crayfish thesis because a freshly moulted animal is
 /// soft-shelled and highly vulnerable to being eaten by tank-mates, so knowing
@@ -107,62 +110,146 @@ class _CurrentActivityCard extends StatelessWidget {
   }
 }
 
-/// Where the camera preview will eventually go.
-class _CameraPlaceholderCard extends StatelessWidget {
+/// Address of the Pi stream currently shown on this screen.
+final cameraStreamUrlProvider = StateProvider<String>(
+  (ref) => CameraConfig.streamUrl.trim(),
+);
+
+/// Bumped when Show camera is tapped so the feed connects again.
+final cameraReloadProvider = StateProvider<int>((ref) => 0);
+
+/// Live view from the Raspberry Pi camera feed.
+class _CameraPlaceholderCard extends ConsumerStatefulWidget {
   const _CameraPlaceholderCard();
+
+  @override
+  ConsumerState<_CameraPlaceholderCard> createState() =>
+      _CameraPlaceholderCardState();
+}
+
+class _CameraPlaceholderCardState
+    extends ConsumerState<_CameraPlaceholderCard> {
+  late final TextEditingController _addressController;
+  String? _addressError;
+
+  @override
+  void initState() {
+    super.initState();
+    _addressController = TextEditingController(text: CameraConfig.streamUrl);
+  }
+
+  @override
+  void dispose() {
+    _addressController.dispose();
+    super.dispose();
+  }
+
+  void _showStream() {
+    final url = _addressController.text.trim();
+    if (yoloFeedUri(url) == null) {
+      setState(() {
+        _addressError = 'Use a full address, like http://192.168.18.170:5001/';
+      });
+      return;
+    }
+    setState(() => _addressError = null);
+    ref.read(cameraStreamUrlProvider.notifier).state = url;
+    ref.read(cameraReloadProvider.notifier).state++;
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final streamUrl = ref.watch(cameraStreamUrlProvider);
+    final reload = ref.watch(cameraReloadProvider);
 
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              height: 130,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
+            Text(
+              'Live camera',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.videocam_off_outlined,
-                    size: 34,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Camera not connected',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+            ),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                height: 240,
+                width: double.infinity,
+                child: streamUrl.isEmpty
+                    ? _CameraWaiting(theme: theme)
+                    : LiveMjpegView(
+                        key: ValueKey('$streamUrl#$reload'),
+                        pageUrl: streamUrl,
+                      ),
               ),
             ),
             const SizedBox(height: 12),
             Text(
-              'Automatic molting detection will use a camera above the tank and '
-              'a YOLO model running in the Python service. Neither is installed '
-              'yet, so the status above is simulated.',
+              'Close Chrome first. The Pi camera serves one viewer at a time.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 12),
+            TextField(
+              controller: _addressController,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              decoration: InputDecoration(
+                labelText: 'Pi stream address',
+                hintText: 'http://192.168.18.170:5001/',
+                errorText: _addressError,
+                border: const OutlineInputBorder(),
+              ),
+              onSubmitted: (_) => _showStream(),
+            ),
+            const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
-              child: OutlinedButton.icon(
-                // Disabled rather than hidden, so the planned feature is
-                // discoverable during the thesis demo.
-                onPressed: null,
-                icon: const Icon(Icons.photo_camera_outlined),
-                label: const Text('Capture frame (coming soon)'),
+              child: FilledButton.icon(
+                onPressed: _showStream,
+                icon: const Icon(Icons.videocam_outlined),
+                label: const Text('Show camera'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CameraWaiting extends StatelessWidget {
+  const _CameraWaiting({required this.theme});
+
+  final ThemeData theme;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: theme.colorScheme.surfaceContainerHighest,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.videocam_outlined,
+              size: 34,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Enter the Pi address below',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -256,14 +343,7 @@ class _ObservationTile extends StatelessWidget {
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Icon(Icons.pest_control_outlined, color: color, size: 20),
-      ),
+      leading: Icon(Icons.pest_control_outlined, color: color, size: 22),
       title: Text(
         event.activity.label,
         style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),

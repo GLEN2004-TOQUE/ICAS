@@ -51,22 +51,17 @@ class AlertsScreen extends ConsumerWidget {
               title: 'Alerts',
               subtitle: 'Water-quality notices and recommendations',
               action: unreadCount > 0
-                  ? PopupMenuButton<String>(
-                      tooltip: 'Alert actions',
-                      icon: const Icon(Icons.more_horiz_rounded),
-                      itemBuilder: (context) => const [
-                        PopupMenuItem(
-                          value: 'mark_all_read',
-                          child: Text('Mark all read'),
-                        ),
-                      ],
-                      onSelected: (value) async {
-                        if (value == 'mark_all_read') {
-                          await ref
-                              .read(alertRepositoryProvider)
-                              .markAllAsRead(ref.read(currentTankIdProvider));
-                        }
+                  ? TextButton(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      onPressed: () async {
+                        await ref
+                            .read(alertRepositoryProvider)
+                            .markAllAsRead(ref.read(currentTankIdProvider));
                       },
+                      child: const Text('Mark all read'),
                     )
                   : null,
             ),
@@ -209,82 +204,83 @@ class _AlertCard extends StatelessWidget {
     final color = AppColors.forSeverity(alert.severity);
 
     return Card(
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
+        child: IntrinsicHeight(
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceForSeverity(alert.severity),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(_iconFor(alert.severity), size: 20, color: color),
-              ),
-              const SizedBox(width: 12),
+              Container(width: 3, color: color),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            alert.title,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              // Unread alerts are bolder, the same convention
-                              // as an email inbox.
-                              fontWeight: alert.isRead
-                                  ? FontWeight.w500
-                                  : FontWeight.w700,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 14, 14, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(_iconFor(alert.severity), size: 20, color: color),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              alert.title,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: alert.isRead
+                                    ? FontWeight.w500
+                                    : FontWeight.w700,
+                              ),
                             ),
                           ),
-                        ),
-                        if (!alert.isRead)
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: color,
-                              shape: BoxShape.circle,
+                          if (!alert.isRead) ...[
+                            const SizedBox(width: 8),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: color,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
                             ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      alert.message,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                          ],
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 2,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        StatusBadge(
-                          label: alert.severity.label,
-                          tone: _toneFor(alert.severity),
-                          compact: true,
+                      const SizedBox(height: 6),
+                      Text(
+                        alert.message,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
-                        Text(
-                          '\u00B7  ${alert.type.label}  \u00B7  '
-                          '${DateTimeHelper.relative(alert.createdAt)}',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          StatusBadge(
+                            label: alert.severity.label,
+                            tone: _toneFor(alert.severity),
+                            compact: true,
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '${alert.type.label} · ${DateTimeHelper.relative(alert.createdAt)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],

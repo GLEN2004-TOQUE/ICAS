@@ -10,6 +10,7 @@ import '../../../core/theme/app_dimensions.dart';
 import '../../../domain/entities/sensor_reading.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../../shared/widgets/tank_selector.dart';
 import '../../authentication/presentation/login_screen.dart';
 
 /// Settings, integration status and local-data diagnostics.
@@ -56,10 +57,12 @@ class SettingsScreen extends ConsumerWidget {
                     icon: Icons.water_drop_outlined,
                     title: 'Monitored tank',
                     subtitle:
-                        '${ref.watch(currentTankNameProvider)} (${ref.watch(currentTankIdProvider)})',
+                        '${ref.watch(currentTankNameProvider)} (${ref.watch(currentTankIdProvider)}). Tank 01 is ESP32 #1 and Tank 02 is ESP32 #2.',
                   ),
                 ],
               ),
+              const SizedBox(height: AppSpacing.sm),
+              const TankSelector(),
               const SizedBox(height: AppSpacing.lg),
               const SectionHeader(
                 title: 'Data synchronization',
@@ -109,7 +112,9 @@ class SettingsScreen extends ConsumerWidget {
                   _IntegrationTile(
                     icon: Icons.sensors_outlined,
                     title: 'ESP32 sensor node',
-                    status: MqttConfig.current.enabled ? 'Live MQTT' : 'Simulated',
+                    status: MqttConfig.current.enabled
+                        ? 'Live MQTT'
+                        : 'Simulated',
                     detail: MqttConfig.current.enabled
                         ? 'Readings arrive from the ESP32 over MQTT.'
                         : 'A timer generates readings until hardware is connected.',
@@ -133,7 +138,7 @@ class SettingsScreen extends ConsumerWidget {
                     title: 'Firebase',
                     status: 'Firestore live',
                     detail:
-                        'tanks/${ref.watch(currentTankIdProvider)} — ESP32 readings stay available anywhere with internet.',
+                        'Live snapshot tanks/${ref.watch(currentTankIdProvider)}. Hourly history is kept in readings, and 8-hour research slots are kept in research_collections. Previous records are not replaced.',
                     tone: StatusTone.normal,
                   ),
                   const _IntegrationTile(
@@ -144,13 +149,18 @@ class SettingsScreen extends ConsumerWidget {
                         'The assistant currently responds using local rules.',
                     tone: StatusTone.info,
                   ),
-                  const _IntegrationTile(
+                  _IntegrationTile(
                     icon: Icons.videocam_outlined,
-                    title: 'Camera detection',
-                    status: 'Not installed',
-                    detail:
-                        'Activity remains simulated until a camera is added.',
-                    tone: StatusTone.neutral,
+                    title: 'Camera',
+                    status: CameraConfig.streamUrl.trim().isEmpty
+                        ? 'Set on Crayfish Activity'
+                        : 'Live view',
+                    detail: CameraConfig.streamUrl.trim().isEmpty
+                        ? 'Open Crayfish Activity and enter the Raspberry Pi stream address.'
+                        : 'Live YOLO camera at ${CameraConfig.streamUrl}.',
+                    tone: CameraConfig.streamUrl.trim().isEmpty
+                        ? StatusTone.neutral
+                        : StatusTone.normal,
                   ),
                 ],
               ),
@@ -296,7 +306,7 @@ class _SettingsGroup extends StatelessWidget {
           for (var index = 0; index < children.length; index++) ...[
             children[index],
             if (index != children.length - 1)
-              const Divider(indent: 64, endIndent: AppSpacing.md),
+              const Divider(indent: 52, endIndent: AppSpacing.md),
           ],
         ],
       ),
@@ -328,15 +338,7 @@ class _SettingsTile extends StatelessWidget {
 
     return ListTile(
       minVerticalPadding: AppSpacing.sm,
-      leading: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.09),
-          borderRadius: BorderRadius.circular(AppRadius.small),
-        ),
-        child: Icon(icon, size: 19, color: color),
-      ),
+      leading: Icon(icon, size: 22, color: color),
       title: Text(title),
       subtitle: Text(subtitle),
       trailing: trailing,

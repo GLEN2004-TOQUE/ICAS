@@ -4,6 +4,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/constants/database_constants.dart';
 import '../../core/database/sqlite_database.dart';
 import '../../core/errors/exceptions.dart';
+import '../../core/utils/date_time_helper.dart';
 import '../../domain/entities/sensor_reading.dart';
 import '../mock/mock_data.dart';
 import '../models/sensor_reading_model.dart';
@@ -139,21 +140,63 @@ class SensorLocalDataSource {
     required String tankId,
     int limit = AppLimits.historyPageSize,
     int offset = 0,
+    DateTime? recordedFrom,
+    DateTime? recordedUntil,
+    bool sensorOriginOnly = false,
+    List<String>? recordKinds,
   }) async {
     await _ensureReady();
     final db = _database;
 
     if (db == null) {
-      final rows = _fallbackRows.where((row) => row.tankId == tankId).toList()
-        ..sort((a, b) => b.recordedAt.compareTo(a.recordedAt));
+      final rows =
+          _fallbackRows.where((row) {
+            if (row.tankId != tankId) return false;
+            if (sensorOriginOnly && row.origin != ReadingOrigin.sensor) {
+              return false;
+            }
+            if (recordKinds != null &&
+                recordKinds.isNotEmpty &&
+                !recordKinds.contains(row.recordKind)) {
+              return false;
+            }
+            if (recordedFrom != null && row.recordedAt.isBefore(recordedFrom)) {
+              return false;
+            }
+            if (recordedUntil != null &&
+                !row.recordedAt.isBefore(recordedUntil)) {
+              return false;
+            }
+            return true;
+          }).toList()..sort((a, b) => b.recordedAt.compareTo(a.recordedAt));
       return rows.skip(offset).take(limit).toList();
     }
 
     try {
+      final where = <String>['${SensorReadingColumn.tankId} = ?'];
+      final whereArgs = <Object>[tankId];
+      if (recordedFrom != null) {
+        where.add('${SensorReadingColumn.recordedAt} >= ?');
+        whereArgs.add(DateTimeHelper.toStorage(recordedFrom));
+      }
+      if (recordedUntil != null) {
+        where.add('${SensorReadingColumn.recordedAt} < ?');
+        whereArgs.add(DateTimeHelper.toStorage(recordedUntil));
+      }
+      if (sensorOriginOnly) {
+        where.add('${SensorReadingColumn.origin} = ?');
+        whereArgs.add(ReadingOrigin.sensor);
+      }
+      if (recordKinds != null && recordKinds.isNotEmpty) {
+        final placeholders = List.filled(recordKinds.length, '?').join(', ');
+        where.add('${SensorReadingColumn.recordKind} IN ($placeholders)');
+        whereArgs.addAll(recordKinds);
+      }
+
       final rows = await db.query(
         DbTable.sensorReadings,
-        where: '${SensorReadingColumn.tankId} = ?',
-        whereArgs: [tankId],
+        where: where.join(' AND '),
+        whereArgs: whereArgs,
         orderBy: '${SensorReadingColumn.recordedAt} DESC',
         limit: limit,
         offset: offset,
@@ -222,11 +265,21 @@ class SensorLocalDataSource {
 
     if (db == null) {
       for (var i = 0; i < _fallbackRows.length; i++) {
-        if (uuids.contains(_fallbackRows[i].uuid)) {
-          _fallbackRows[i] = SensorReadingModel.fromEntity(
-            _fallbackRows[i].copyWith(syncStatus: SyncStatus.synced),
-          );
-        }
+        final current = _fallbackRows[i];
+        if (!uuids.contains(current.uuid)) continue;
+        _fallbackRows[i] = SensorReadingModel(
+          id: current.id,
+          uuid: current.uuid,
+          tankId: current.tankId,
+          temperature: current.temperature,
+          ph: current.ph,
+          turbidity: current.turbidity,
+          waterLevel: current.waterLevel,
+          recordedAt: current.recordedAt,
+          syncStatus: SyncStatus.synced,
+          recordKind: current.recordKind,
+          origin: current.origin,
+        );
       }
       return;
     }
@@ -251,6 +304,99 @@ class SensorLocalDataSource {
       });
     } on DatabaseException catch (error) {
       throw CacheException('Could not update sync status: $error');
+    }
+  }
+
+  /// Inserts an hourly or research document that already lives in Firestore.
+  ///
+  /// Returns false when [reading.uuid] is already stored, so a retry cannot
+  /// create a second row or replace the saved measurement.
+  Future<bool> insertArchive(SensorReadingModel reading) async {
+    await _ensureReady();
+    final db = _database;
+    final stored = SensorReadingModel(
+      id: reading.id,
+      uuid: reading.uuid,
+      tankId: reading.tankId,
+      temperature: reading.temperature,
+      ph: reading.ph,
+      turbidity: reading.turbidity,
+      waterLevel: reading.waterLevel,
+      recordedAt: reading.recordedAt,
+      syncStatus: SyncStatus.synced,
+      recordKind: reading.recordKind,
+      origin: reading.origin,
+    );
+
+    if (db == null) {
+      if (_fallbackRows.any((row) => row.uuid == stored.uuid)) return false;
+      _fallbackRows.add(stored);
+      return true;
+    }
+
+    try {
+      final id = await db.insert(
+        DbTable.sensorReadings,
+        stored.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+      return id != 0;
+    } on DatabaseException catch (error) {
+      throw CacheException('Could not save the archive reading: $error');
+    }
+  }
+
+  /// Keeps one current snapshot per tank for the dashboard.
+  ///
+  /// The uuid is stable (`live_{tankId}`), so each new live value replaces
+  /// that single row instead of growing the history.
+  Future<SensorReadingModel> upsertLive(SensorReadingModel reading) async {
+    await _ensureReady();
+    final db = _database;
+    final stored = SensorReadingModel(
+      uuid: reading.uuid,
+      tankId: reading.tankId,
+      temperature: reading.temperature,
+      ph: reading.ph,
+      turbidity: reading.turbidity,
+      waterLevel: reading.waterLevel,
+      recordedAt: reading.recordedAt,
+      syncStatus: SyncStatus.synced,
+      recordKind: ReadingRecordKind.live,
+      origin: reading.origin,
+    );
+
+    if (db == null) {
+      final index = _fallbackRows.indexWhere((row) => row.uuid == stored.uuid);
+      if (index >= 0) {
+        _fallbackRows[index] = stored;
+      } else {
+        _fallbackRows.add(stored);
+      }
+      return stored;
+    }
+
+    try {
+      final id = await db.insert(
+        DbTable.sensorReadings,
+        stored.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      return SensorReadingModel(
+        id: id,
+        uuid: stored.uuid,
+        tankId: stored.tankId,
+        temperature: stored.temperature,
+        ph: stored.ph,
+        turbidity: stored.turbidity,
+        waterLevel: stored.waterLevel,
+        recordedAt: stored.recordedAt,
+        syncStatus: stored.syncStatus,
+        recordKind: stored.recordKind,
+        origin: stored.origin,
+      );
+    } on DatabaseException catch (error) {
+      throw CacheException('Could not update the live reading: $error');
     }
   }
 

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/core/providers/app_providers.dart';
 import 'package:mobile_app/core/theme/app_theme.dart';
 import 'package:mobile_app/domain/entities/sensor_reading.dart';
+import 'package:mobile_app/domain/research/research_schedule.dart';
 import 'package:mobile_app/features/dashboard/presentation/dashboard_controller.dart';
 import 'package:mobile_app/features/sensor_history/presentation/sensor_history_controller.dart';
 import 'package:mobile_app/features/sensor_history/presentation/sensor_history_screen.dart';
@@ -42,6 +43,10 @@ void main() {
             (ref) => Stream.value(readings.first),
           ),
           sensorHistoryProvider.overrideWith((ref) async => readings),
+          archiveHistoryProvider.overrideWith((ref) async => readings),
+          researchCollectionProvider.overrideWith(
+            (ref) async => ResearchSchedule.organize(readings),
+          ),
           isOnlineProvider.overrideWith((ref) => Stream.value(true)),
           pendingSyncCountProvider.overrideWith((ref) async => 3),
           currentTankNameProvider.overrideWithValue('Tank 01'),

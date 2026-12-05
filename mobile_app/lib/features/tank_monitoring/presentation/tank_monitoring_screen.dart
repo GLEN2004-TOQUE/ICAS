@@ -12,6 +12,7 @@ import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/sensor_trend_chart.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../../shared/widgets/tank_page_header.dart';
+import '../../../shared/widgets/tank_selector.dart';
 import '../../dashboard/presentation/dashboard_controller.dart';
 import '../../sensor_history/presentation/sensor_history_controller.dart';
 
@@ -31,6 +32,15 @@ class TankMonitoringScreen extends ConsumerWidget {
             const TankPageHeader(
               title: 'Monitoring',
               subtitle: 'Live water-quality trends',
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.screenHorizontal,
+                0,
+                AppSpacing.screenHorizontal,
+                AppSpacing.sm,
+              ),
+              child: TankSelector(),
             ),
             Expanded(
               child: Center(
@@ -183,18 +193,10 @@ class _CurrentReadingCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: AppColors.blueSurface,
-                    borderRadius: BorderRadius.circular(AppRadius.small),
-                  ),
-                  child: Icon(
-                    SensorIcons.forParameter(parameter),
-                    size: 20,
-                    color: theme.colorScheme.primary,
-                  ),
+                Icon(
+                  SensorIcons.forParameter(parameter),
+                  size: 22,
+                  color: theme.colorScheme.primary,
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(

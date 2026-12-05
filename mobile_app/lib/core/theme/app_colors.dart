@@ -11,15 +11,15 @@ class AppColors {
   const AppColors._();
 
   /// Brand blue used for navigation, charts and primary actions.
-  static const Color seed = Color(0xFF1769AA);
+  static const Color seed = Color(0xFF0F6E9B);
 
   /// Dark blue-gray used for headings and high-emphasis content.
-  static const Color deepWater = Color(0xFF172333);
+  static const Color deepWater = Color(0xFF122033);
 
-  static const Color canvas = Color(0xFFF6F8FB);
-  static const Color surfaceSubtle = Color(0xFFF1F4F8);
-  static const Color border = Color(0xFFE1E7EF);
-  static const Color textSecondary = Color(0xFF647184);
+  static const Color canvas = Color(0xFFF3F6FA);
+  static const Color surfaceSubtle = Color(0xFFEEF2F7);
+  static const Color border = Color(0xFFDCE3EC);
+  static const Color textSecondary = Color(0xFF5E6C7E);
 
   /// Sensor / tank status colours.
   static const Color statusNormal = Color(0xFF23845A);

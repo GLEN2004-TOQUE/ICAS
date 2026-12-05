@@ -74,8 +74,20 @@ class SqliteDatabase {
         await batch.commit(noResult: true);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
-        // Version 1 is the first release, so there is nothing to migrate yet.
-        // Future migrations go here, one `if (oldVersion < n)` block each.
+        if (oldVersion < 2) {
+          await db.execute(
+            'ALTER TABLE ${DbTable.sensorReadings} '
+            'ADD COLUMN ${SensorReadingColumn.origin} TEXT NOT NULL '
+            "DEFAULT '${ReadingOrigin.sensor}'",
+          );
+        }
+        if (oldVersion < 3) {
+          await db.execute(
+            'ALTER TABLE ${DbTable.sensorReadings} '
+            'ADD COLUMN ${SensorReadingColumn.recordKind} TEXT NOT NULL '
+            "DEFAULT 'live'",
+          );
+        }
       },
     );
   }

@@ -179,7 +179,7 @@ class IcasBottomNavigationBar extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: SizedBox(
-            height: 62,
+            height: 64,
             child: Row(
               children: [
                 for (var index = 0; index < _destinations.length; index++)
@@ -223,22 +223,26 @@ class _NavigationItem extends StatelessWidget {
         onTap: onTap,
         radius: 30,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(2, 6, 2, 5),
+          padding: const EdgeInsets.fromLTRB(2, 6, 2, 4),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              SizedBox(
-                width: 30,
-                height: 25,
-                child: Center(
-                  child: Icon(
-                    selected ? destination.selectedIcon : destination.icon,
-                    color: color,
-                    size: 21,
-                  ),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: selected ? 16 : 0,
+                height: 2,
+                decoration: BoxDecoration(
+                  color: selected ? color : Colors.transparent,
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const SizedBox(height: 1),
+              const SizedBox(height: 6),
+              Icon(
+                selected ? destination.selectedIcon : destination.icon,
+                color: color,
+                size: 22,
+              ),
+              const SizedBox(height: 3),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
@@ -246,7 +250,7 @@ class _NavigationItem extends StatelessWidget {
                   maxLines: 1,
                   style: TextStyle(
                     color: color,
-                    fontSize: 9.5,
+                    fontSize: 11,
                     height: 1.1,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   ),

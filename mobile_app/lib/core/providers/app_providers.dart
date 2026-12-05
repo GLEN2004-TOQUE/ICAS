@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 
 import '../../data/local/alert_local_data_source.dart';
 import '../../data/local/chat_local_data_source.dart';
@@ -41,16 +42,21 @@ import '../network/network_info.dart';
 // Which tank is on screen
 // ---------------------------------------------------------------------------
 
-/// The tank the whole UI currently refers to.
+/// The tank selected in History or Settings.
 ///
-/// A provider rather than a constant so that adding a tank picker later means
-/// overriding this one value.
-final currentTankIdProvider = Provider<String>(
+/// Tank 01 is ESP32 #1 (`tank_001`). Tank 02 is ESP32 #2 (`tank_002`).
+/// Each unit keeps its own Firebase history.
+final selectedTankIdProvider = StateProvider<String>(
   (ref) => TankDefaults.defaultTankId,
 );
 
+/// The tank the whole UI currently refers to.
+final currentTankIdProvider = Provider<String>(
+  (ref) => ref.watch(selectedTankIdProvider),
+);
+
 final currentTankNameProvider = Provider<String>(
-  (ref) => TankDefaults.defaultTankName,
+  (ref) => TankDefaults.nameFor(ref.watch(currentTankIdProvider)),
 );
 
 // ---------------------------------------------------------------------------

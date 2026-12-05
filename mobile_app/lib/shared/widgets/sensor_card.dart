@@ -22,6 +22,9 @@ class SensorCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final status = reading?.statusOf(parameter);
+    final accent = status == null
+        ? theme.colorScheme.outlineVariant
+        : AppColors.forStatus(status);
     final numericValue = reading == null
         ? '—'
         : reading!.valueOf(parameter).toStringAsFixed(parameter.decimals);
@@ -35,70 +38,76 @@ class SensorCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: AppColors.blueSurface,
-                        borderRadius: BorderRadius.circular(AppRadius.small),
-                      ),
-                      child: Icon(
-                        SensorIcons.forParameter(parameter),
-                        size: 18,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                    const Spacer(),
-                    StatusBadge.sensor(status, compact: true),
-                  ],
-                ),
-                const Spacer(),
-                Text(
-                  parameter.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w500,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(height: 3, color: accent),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.sm,
+                    AppSpacing.sm,
+                    AppSpacing.sm,
+                    AppSpacing.sm,
                   ),
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        numericValue,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            SensorIcons.forParameter(parameter),
+                            size: 20,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const Spacer(),
+                          StatusBadge.sensor(status, compact: true),
+                        ],
+                      ),
+                      const Spacer(),
+                      Text(
+                        parameter.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontSize: 27,
-                          height: 1,
-                          letterSpacing: -0.8,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                    ),
-                    if (reading != null && parameter.unit.isNotEmpty) ...[
-                      const SizedBox(width: 4),
-                      Text(
-                        parameter.unit,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
+                      const SizedBox(height: 2),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              numericValue,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                fontSize: 27,
+                                height: 1,
+                                letterSpacing: -0.8,
+                              ),
+                            ),
+                          ),
+                          if (reading != null &&
+                              parameter.unit.isNotEmpty) ...[
+                            const SizedBox(width: 4),
+                            Text(
+                              parameter.unit,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ],
-                  ],
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

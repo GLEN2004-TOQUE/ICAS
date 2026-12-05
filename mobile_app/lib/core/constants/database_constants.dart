@@ -9,7 +9,7 @@ class DatabaseConfig {
 
   /// Bump this whenever a table definition changes, then handle the change
   /// inside `SqliteDatabase._onUpgrade`.
-  static const int version = 1;
+  static const int version = 3;
 }
 
 /// Table names.
@@ -36,6 +36,8 @@ class SensorReadingColumn {
   static const String waterLevel = 'water_level';
   static const String recordedAt = 'recorded_at';
   static const String syncStatus = 'sync_status';
+  static const String recordKind = 'record_kind';
+  static const String origin = 'origin';
 }
 
 /// Columns of [DbTable.alerts].
@@ -99,4 +101,15 @@ class SyncStatusValue {
   static const String pending = 'pending';
   static const String synced = 'synced';
   static const String failed = 'failed';
+}
+
+/// Where a stored reading came from.
+///
+/// Research export keeps [sensor] rows and leaves [demo] rows out, so prototype
+/// history cannot be presented as measured water-quality data.
+class ReadingOrigin {
+  const ReadingOrigin._();
+
+  static const String sensor = 'sensor';
+  static const String demo = 'demo';
 }

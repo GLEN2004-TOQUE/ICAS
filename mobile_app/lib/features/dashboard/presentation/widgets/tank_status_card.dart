@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/utils/date_time_helper.dart';
 import '../../../../domain/entities/sensor_reading.dart';
@@ -34,18 +33,10 @@ class TankStatusCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: AppColors.blueSurface,
-                    borderRadius: BorderRadius.circular(AppRadius.medium),
-                  ),
-                  child: Icon(
-                    Icons.water_drop_outlined,
-                    color: theme.colorScheme.primary,
-                    size: 22,
-                  ),
+                Icon(
+                  Icons.water_drop_outlined,
+                  color: theme.colorScheme.primary,
+                  size: 26,
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(

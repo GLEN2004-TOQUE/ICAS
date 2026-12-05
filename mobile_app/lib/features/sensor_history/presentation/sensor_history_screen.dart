@@ -13,6 +13,8 @@ import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/sensor_trend_chart.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../../shared/widgets/tank_page_header.dart';
+import '../../../shared/widgets/tank_selector.dart';
+import 'research_collection_panel.dart';
 import 'sensor_history_controller.dart';
 
 /// Historical readings with simple filtering, summary statistics and records.
@@ -21,7 +23,7 @@ class SensorHistoryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final historyAsync = ref.watch(sensorHistoryProvider);
+    final historyAsync = ref.watch(archiveHistoryProvider);
     final selected = ref.watch(selectedHistoryParameterProvider);
 
     return Scaffold(
@@ -30,7 +32,16 @@ class SensorHistoryScreen extends ConsumerWidget {
           children: [
             const TankPageHeader(
               title: 'History',
-              subtitle: 'Stored sensor readings and trends',
+              subtitle: 'Hourly readings and 8-hour research collections',
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.screenHorizontal,
+                0,
+                AppSpacing.screenHorizontal,
+                AppSpacing.sm,
+              ),
+              child: TankSelector(),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -63,26 +74,41 @@ class SensorHistoryScreen extends ConsumerWidget {
                   child: switch (historyAsync) {
                     AsyncError(:final error) => AppErrorWidget.fromError(
                       error,
-                      onRetry: () => ref.invalidate(sensorHistoryProvider),
+                      onRetry: () => ref.invalidate(archiveHistoryProvider),
                     ),
                     AsyncLoading() => const LoadingWidget(
-                      message: 'Loading history from this device...',
+                      message: 'Loading Firebase history...',
                     ),
-                    AsyncData(:final value) =>
-                      value.isEmpty
-                          ? const EmptyState(
-                              title: 'No readings yet',
-                              message: 'Sensor records will appear here as soon as the first reading is saved.',
-                              icon: Icons.history_outlined,
-                            )
-                          : RefreshIndicator(
-                              onRefresh: () async =>
-                                  ref.invalidate(sensorHistoryProvider),
-                              child: _HistoryList(
-                                readings: value,
-                                parameter: selected,
+                    AsyncData(:final value) => RefreshIndicator(
+                      onRefresh: () async {
+                        ref.invalidate(archiveHistoryProvider);
+                        ref.invalidate(researchCollectionProvider);
+                      },
+                      child: value.isEmpty
+                          ? ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.screenHorizontal,
+                                0,
+                                AppSpacing.screenHorizontal,
+                                AppSpacing.lg,
                               ),
+                              children: const [
+                                ResearchCollectionPanel(),
+                                SizedBox(height: AppSpacing.lg),
+                                EmptyState(
+                                  title: 'No hourly records yet',
+                                  message:
+                                      'Each hour the ESP32 saves a new Firebase record. Hours without a stored measurement stay blank in the CSV.',
+                                  icon: Icons.history_outlined,
+                                ),
+                              ],
+                            )
+                          : _HistoryList(
+                              readings: value,
+                              parameter: selected,
                             ),
+                    ),
                   },
                 ),
               ),
@@ -110,13 +136,17 @@ class _HistoryList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final values = readings
+    final hourly = readings
+        .where((reading) => reading.recordKind == ReadingRecordKind.hourly)
+        .toList();
+    final summaryReadings = hourly.isEmpty ? readings : hourly;
+    final values = summaryReadings
         .map((reading) => reading.valueOf(parameter))
         .toList();
     final lowest = values.reduce((a, b) => a < b ? a : b);
     final highest = values.reduce((a, b) => a > b ? a : b);
     final average = values.reduce((a, b) => a + b) / values.length;
-    final inRangeCount = readings
+    final inRangeCount = summaryReadings
         .where((reading) => reading.statusOf(parameter) == SensorStatus.normal)
         .length;
 
@@ -131,15 +161,17 @@ class _HistoryList extends StatelessWidget {
       children: [
         _CurrentReadingCard(reading: readings.first, parameter: parameter),
         const SizedBox(height: AppSpacing.lg),
+        const ResearchCollectionPanel(),
+        const SizedBox(height: AppSpacing.lg),
         const SectionHeader(
           title: 'Recorded trend',
           subtitle: 'Values across the available history',
         ),
         const SizedBox(height: AppSpacing.sm),
         MonitoringChartCard(
-          readings: readings,
+          readings: summaryReadings,
           parameter: parameter,
-          periodLabel: '${readings.length} records',
+          periodLabel: '${summaryReadings.length} records',
           useLast24Hours: false,
           showDateLabels: true,
           chartHeight: 190,
@@ -156,12 +188,12 @@ class _HistoryList extends StatelessWidget {
           highest: highest,
           average: average,
           inRangeCount: inRangeCount,
-          readingCount: readings.length,
+          readingCount: summaryReadings.length,
         ),
         const SizedBox(height: AppSpacing.lg),
         SectionHeader(
           title: 'Recent readings',
-          subtitle: '${readings.length} records stored locally',
+          subtitle: '${readings.length} Firebase records on this tank',
           trailing: Text(
             'NEWEST FIRST',
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -205,18 +237,10 @@ class _CurrentReadingCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: AppColors.blueSurface,
-                    borderRadius: BorderRadius.circular(AppRadius.small),
-                  ),
-                  child: Icon(
-                    SensorIcons.forParameter(parameter),
-                    size: 20,
-                    color: theme.colorScheme.primary,
-                  ),
+                Icon(
+                  SensorIcons.forParameter(parameter),
+                  size: 22,
+                  color: theme.colorScheme.primary,
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
@@ -408,19 +432,10 @@ class _HistoryRow extends StatelessWidget {
         padding: const EdgeInsets.all(AppSpacing.sm),
         child: Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(AppRadius.small),
-              ),
-              child: Icon(
-                SensorIcons.forParameter(parameter),
-                size: 18,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+            Icon(
+              SensorIcons.forParameter(parameter),
+              size: 22,
+              color: theme.colorScheme.primary,
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
@@ -433,7 +448,7 @@ class _HistoryRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    DateTimeHelper.formatDate(reading.recordedAt),
+                    '${_recordKindLabel(reading.recordKind)} · ${DateTimeHelper.formatDate(reading.recordedAt)}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -461,3 +476,10 @@ class _HistoryRow extends StatelessWidget {
     );
   }
 }
+
+String _recordKindLabel(String recordKind) => switch (recordKind) {
+  ReadingRecordKind.hourly => 'Hourly',
+  ReadingRecordKind.research => 'Research 8h',
+  ReadingRecordKind.live => 'Live',
+  _ => recordKind,
+};

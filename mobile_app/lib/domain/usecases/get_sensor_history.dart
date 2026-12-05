@@ -12,7 +12,19 @@ class GetSensorHistory {
     String tankId, {
     int limit = AppLimits.historyPageSize,
     int offset = 0,
+    DateTime? recordedFrom,
+    DateTime? recordedUntil,
+    bool sensorOriginOnly = false,
+    List<String>? recordKinds,
   }) {
-    return _repository.getHistory(tankId: tankId, limit: limit, offset: offset);
+    return _repository.getHistory(
+      tankId: tankId,
+      limit: limit,
+      offset: offset,
+      recordedFrom: recordedFrom,
+      recordedUntil: recordedUntil,
+      sensorOriginOnly: sensorOriginOnly,
+      recordKinds: recordKinds,
+    );
   }
 }

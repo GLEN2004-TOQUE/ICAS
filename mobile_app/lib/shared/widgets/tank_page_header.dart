@@ -49,7 +49,7 @@ class TankPageHeader extends ConsumerWidget {
               if (action != null) ...[const SizedBox(width: 8), action!],
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Row(
             children: [
               Expanded(

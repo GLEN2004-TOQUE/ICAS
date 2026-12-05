@@ -11,12 +11,12 @@ abstract final class AppSpacing {
 
   static const double screenHorizontal = 16;
   static const double wideScreenHorizontal = 20;
-  static const double maxContentWidth = 640;
+  static const double maxContentWidth = 960;
 }
 
 abstract final class AppRadius {
   static const double small = 10;
-  static const double medium = 12;
-  static const double large = 16;
+  static const double medium = 14;
+  static const double large = 18;
   static const double pill = 999;
 }

@@ -1,0 +1,16 @@
+[Unit]
+Description=ICAS camera live stream
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=icas
+WorkingDirectory=/home/icas/ICAS
+ExecStartPre=/bin/sleep 8
+ExecStart=/home/icas/ICAS/.venv/bin/python /home/icas/ICAS/camera/live_stream.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

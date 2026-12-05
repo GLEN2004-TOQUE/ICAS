@@ -1,14 +1,17 @@
 /// Firestore paths and Cloud Messaging topic names.
 ///
-/// Live ESP32 readings may overwrite the tank document:
+/// Live ESP32 readings overwrite only the tank document:
 ///
 ///   tanks/tank_001
 ///
-/// History, phone uploads, and the usual live feed live in sub-collections.
-/// The parent tank document is often virtual (no fields) — the app still reads
-/// the newest row under `readings`:
+/// Each hour is a new document. A later hour never replaces an earlier one:
 ///
 ///   tanks/{tankId}/readings/{uuid}
+///
+/// The 8-hour research slots for 23 Nov 2026 through 6 Dec 2026 are separate
+/// documents, so they stay distinguishable from the hourly series:
+///
+///   tanks/{tankId}/research_collections/{uuid}
 ///   tanks/{tankId}/alerts/{uuid}
 ///   tanks/{tankId}/molting_events/{uuid}
 class FirestoreCollections {
@@ -19,11 +22,14 @@ class FirestoreCollections {
 
   /// Sub-collections stored underneath a tank document.
   static const String readings = 'readings';
+  static const String researchCollections = 'research_collections';
   static const String alerts = 'alerts';
   static const String moltingEvents = 'molting_events';
 
   static String tankDoc(String tankId) => '$tanks/$tankId';
   static String readingsPath(String tankId) => '${tankDoc(tankId)}/$readings';
+  static String researchCollectionsPath(String tankId) =>
+      '${tankDoc(tankId)}/$researchCollections';
   static String alertsPath(String tankId) => '${tankDoc(tankId)}/$alerts';
   static String moltingEventsPath(String tankId) =>
       '${tankDoc(tankId)}/$moltingEvents';

@@ -24,7 +24,13 @@ class SensorReadingModel extends SensorReading {
     required super.waterLevel,
     required super.recordedAt,
     super.syncStatus,
+    super.recordKind,
+    this.origin = ReadingOrigin.sensor,
   });
+
+  /// [ReadingOrigin.sensor] for a measured row, [ReadingOrigin.demo] for the
+  /// prototype seed. Research export reads this and drops demo rows.
+  final String origin;
 
   /// `final` rather than `const`: whether `Uuid()` is a const constructor has
   /// changed between major versions of the package.
@@ -42,6 +48,10 @@ class SensorReadingModel extends SensorReading {
       waterLevel: reading.waterLevel,
       recordedAt: reading.recordedAt,
       syncStatus: reading.syncStatus,
+      recordKind: reading.recordKind,
+      origin: reading is SensorReadingModel
+          ? reading.origin
+          : ReadingOrigin.sensor,
     );
   }
 
@@ -61,6 +71,10 @@ class SensorReadingModel extends SensorReading {
       syncStatus: _syncStatusFromStorage(
         map[SensorReadingColumn.syncStatus] as String?,
       ),
+      recordKind:
+          map[SensorReadingColumn.recordKind] as String? ??
+          ReadingRecordKind.live,
+      origin: map[SensorReadingColumn.origin] as String? ?? ReadingOrigin.sensor,
     );
   }
 
@@ -98,6 +112,7 @@ class SensorReadingModel extends SensorReading {
           DateTime.tryParse(payload['timestamp'] as String? ?? '') ??
           DateTime.now(),
       syncStatus: SyncStatus.pending,
+      recordKind: ReadingRecordKind.live,
     );
   }
 
@@ -120,6 +135,8 @@ class SensorReadingModel extends SensorReading {
       waterLevel: waterLevel,
       recordedAt: recordedAt ?? DateTime.now(),
       syncStatus: syncStatus,
+      recordKind: ReadingRecordKind.live,
+      origin: ReadingOrigin.demo,
     );
   }
 
@@ -136,6 +153,8 @@ class SensorReadingModel extends SensorReading {
       SensorReadingColumn.waterLevel: waterLevel,
       SensorReadingColumn.recordedAt: DateTimeHelper.toStorage(recordedAt),
       SensorReadingColumn.syncStatus: syncStatusToStorage(syncStatus),
+      SensorReadingColumn.recordKind: recordKind,
+      SensorReadingColumn.origin: origin,
     };
   }
 
@@ -146,11 +165,17 @@ class SensorReadingModel extends SensorReading {
   factory SensorReadingModel.fromFirestore(
     Map<String, dynamic> data, {
     String? id,
+    String recordKind = ReadingRecordKind.hourly,
   }) {
     final tankId = data['tank_id'] as String? ?? '';
     if (tankId.isEmpty) {
       throw const ParsingException('Firestore document is missing "tank_id".');
     }
+
+    final storedKind = data['record_kind'];
+    final kind = storedKind is String && storedKind.isNotEmpty
+        ? storedKind
+        : recordKind;
 
     return SensorReadingModel(
       uuid: data['uuid'] as String? ?? id ?? _uuidGenerator.v4(),
@@ -161,6 +186,7 @@ class SensorReadingModel extends SensorReading {
       waterLevel: _toDouble(data['water_level']),
       recordedAt: _dateFromFirestore(data),
       syncStatus: SyncStatus.synced,
+      recordKind: kind,
     );
   }
 
@@ -174,6 +200,7 @@ class SensorReadingModel extends SensorReading {
       'turbidity': turbidity,
       'water_level': waterLevel,
       'recorded_at': recordedAt.toUtc().toIso8601String(),
+      'record_kind': recordKind,
     };
   }
 
@@ -199,12 +226,15 @@ class SensorReadingModel extends SensorReading {
   }
 
   static DateTime _dateFromFirestore(Map<String, dynamic> data) {
-    final raw = data['timestamp'] ?? data['recorded_at'];
+    final raw = data['recorded_at'] ?? data['timestamp'];
     if (raw is Timestamp) return raw.toDate();
     if (raw is DateTime) return raw;
     if (raw is String) {
-      return DateTime.tryParse(raw) ?? DateTime.now();
+      final parsed = DateTime.tryParse(raw);
+      if (parsed != null) return parsed;
     }
-    return DateTime.now();
+    throw const ParsingException(
+      'Firestore document is missing a valid timestamp.',
+    );
   }
 }

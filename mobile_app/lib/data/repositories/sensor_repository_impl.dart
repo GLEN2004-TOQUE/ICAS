@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/constants/database_constants.dart';
 import '../../core/constants/mqtt_topics.dart';
 import '../../core/errors/exceptions.dart';
 import '../../core/errors/failures.dart';
@@ -37,6 +38,11 @@ class SensorRepositoryImpl implements SensorRepository {
   final SensorLocalDataSource _local;
   final FirebaseSensorDataSource _remote;
   final MqttService _mqtt;
+  final StreamController<String> _historySaved =
+      StreamController<String>.broadcast();
+
+  @override
+  Stream<String> get historySaved => _historySaved.stream;
 
   @override
   Future<SensorReading?> getLatestReading(String tankId) async {
@@ -52,12 +58,20 @@ class SensorRepositoryImpl implements SensorRepository {
     required String tankId,
     int limit = AppLimits.historyPageSize,
     int offset = 0,
+    DateTime? recordedFrom,
+    DateTime? recordedUntil,
+    bool sensorOriginOnly = false,
+    List<String>? recordKinds,
   }) async {
     try {
       return await _local.getHistory(
         tankId: tankId,
         limit: limit,
         offset: offset,
+        recordedFrom: recordedFrom,
+        recordedUntil: recordedUntil,
+        sensorOriginOnly: sensorOriginOnly,
+        recordKinds: recordKinds,
       );
     } on CacheException catch (error) {
       throw CacheFailure(error.message);
@@ -74,22 +88,64 @@ class SensorRepositoryImpl implements SensorRepository {
   }
 
   @override
+  Future<void> importFirestoreHistory(String tankId) async {
+    if (!_remote.isConfigured) return;
+
+    try {
+      final hourly = await _remote.fetchReadings(tankId);
+      final research = await _remote.fetchResearchCollections(tankId);
+      for (final reading in [...hourly, ...research]) {
+        await _local.insertArchive(reading);
+      }
+    } on ServerException catch (error) {
+      throw ServerFailure(error.message);
+    } on CacheException catch (error) {
+      throw CacheFailure(error.message);
+    }
+  }
+
+  @override
   Stream<SensorReading> watchReadings(String tankId) {
     return Stream.multi((listener) {
       final topic = MqttTopics.readings(MqttTopics.tankNumberFromId(tankId));
       DateTime? lastEmittedAt;
 
-      Future<void> persistAndAdd(SensorReadingModel reading) async {
+      Future<void> emitLive(SensorReadingModel reading) async {
         if (lastEmittedAt != null &&
             reading.recordedAt.isAtSameMomentAs(lastEmittedAt!)) {
           return;
         }
 
         try {
-          final saved = await saveReading(reading);
+          final saved = await _local.upsertLive(
+            SensorReadingModel(
+              uuid: 'live_$tankId',
+              tankId: reading.tankId.isEmpty ? tankId : reading.tankId,
+              temperature: reading.temperature,
+              ph: reading.ph,
+              turbidity: reading.turbidity,
+              waterLevel: reading.waterLevel,
+              recordedAt: reading.recordedAt,
+              syncStatus: SyncStatus.synced,
+              recordKind: ReadingRecordKind.live,
+              origin: reading.origin,
+            ),
+          );
           lastEmittedAt = saved.recordedAt;
           if (!listener.isClosed) listener.add(saved);
-        } on CacheFailure {
+        } on CacheException {
+          return;
+        }
+      }
+
+      Future<void> storeArchive(SensorReadingModel reading) async {
+        if (reading.recordKind == ReadingRecordKind.live) return;
+        try {
+          final inserted = await _local.insertArchive(reading);
+          if (inserted && !_historySaved.isClosed) {
+            _historySaved.add(reading.tankId);
+          }
+        } on CacheException {
           return;
         }
       }
@@ -98,7 +154,7 @@ class SensorRepositoryImpl implements SensorRepository {
         if (message.topic != topic) return;
         try {
           unawaited(
-            persistAndAdd(SensorReadingModel.fromMqttPayload(message.payload)),
+            emitLive(SensorReadingModel.fromMqttPayload(message.payload)),
           );
         } on ParsingException {
           return;
@@ -107,26 +163,14 @@ class SensorRepositoryImpl implements SensorRepository {
 
       StreamSubscription<SensorReadingModel>? firestoreSub;
       if (_remote.isConfigured) {
-        // Seed SQLite from existing Firestore history so a phone that never
-        // saw MQTT still shows the latest tank reading immediately.
-        Future<void> seedFromFirestore() async {
-          try {
-            final recent = await _remote.fetchRecent(tankId, limit: 1);
-            if (recent.isNotEmpty) {
-              await persistAndAdd(recent.first);
-            }
-          } on ServerException {
-            return;
-          } on ParsingException {
+        firestoreSub = _remote.watchLatest(tankId).listen((reading) {
+          if (reading.recordKind == ReadingRecordKind.hourly ||
+              reading.recordKind == ReadingRecordKind.research) {
+            unawaited(storeArchive(reading));
             return;
           }
-        }
-
-        unawaited(seedFromFirestore());
-        firestoreSub = _remote.watchLatest(tankId).listen(
-          (reading) => unawaited(persistAndAdd(reading)),
-          onError: (_) {},
-        );
+          unawaited(emitLive(reading));
+        }, onError: (_) {});
       }
 
       listener.onCancel = () async {
@@ -152,7 +196,13 @@ class SensorRepositoryImpl implements SensorRepository {
     // settings screen show an honest "0 uploaded" instead of an error.
     if (!_remote.isConfigured) return 0;
 
-    final pending = await _local.getPending();
+    final pending = (await _local.getPending())
+        .where(
+          (reading) =>
+              reading.origin == ReadingOrigin.sensor &&
+              reading.recordKind == ReadingRecordKind.hourly,
+        )
+        .toList();
     if (pending.isEmpty) return 0;
 
     try {

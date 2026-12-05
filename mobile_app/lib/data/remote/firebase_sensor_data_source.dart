@@ -3,16 +3,19 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 
+import '../../core/constants/app_constants.dart';
 import '../../core/constants/firebase_constants.dart';
 import '../../core/errors/exceptions.dart';
+import '../../domain/entities/sensor_reading.dart';
 import '../models/sensor_reading_model.dart';
 
 /// Live and historical sensor data in Cloud Firestore.
 ///
-/// The ESP32 may overwrite `tanks/{tankId}` every few seconds. History and
-/// phone uploads live under `tanks/{tankId}/readings/{uuid}`. Either path is
-/// enough for the dashboard — the parent tank document is often a virtual
-/// placeholder that only exists to hold the sub-collection.
+/// The ESP32 overwrites `tanks/{tankId}` with the latest measurement so the
+/// dashboard can stay current. That document is not the archive. Hourly
+/// samples are created once under `tanks/{tankId}/readings/{uuid}`, and the
+/// 8-hour research slots are created once under
+/// `tanks/{tankId}/research_collections/{uuid}`.
 class FirebaseSensorDataSource {
   const FirebaseSensorDataSource();
 
@@ -28,11 +31,13 @@ class FirebaseSensorDataSource {
     return _latest(tankId).collection(FirestoreCollections.readings);
   }
 
-  /// Live feed from the tank document and/or the newest readings row.
-  ///
-  /// Listening only to `tanks/{tankId}` misses data when that document is
-  /// virtual (sub-collections exist, but the parent has no fields). The
-  /// readings query covers that case and still receives ESP32 history uploads.
+  CollectionReference<Map<String, dynamic>> _research(String tankId) {
+    return _latest(
+      tankId,
+    ).collection(FirestoreCollections.researchCollections);
+  }
+
+  /// Live tank snapshot, plus the newest hourly document when one is created.
   Stream<SensorReadingModel> watchLatest(String tankId) {
     late final StreamController<SensorReadingModel> controller;
     StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? tankSub;
@@ -43,8 +48,13 @@ class FirebaseSensorDataSource {
         tankSub = _latest(tankId).snapshots().listen((doc) {
           if (!doc.exists) return;
           final data = doc.data();
-          if (data == null) return;
-          _addReading(controller, data, id: doc.id);
+          if (data == null || data.isEmpty) return;
+          _addReading(
+            controller,
+            data,
+            id: 'live_$tankId',
+            recordKind: ReadingRecordKind.live,
+          );
         }, onError: controller.addError);
 
         readingsSub = _readings(tankId)
@@ -54,7 +64,12 @@ class FirebaseSensorDataSource {
             .listen((snapshot) {
               if (snapshot.docs.isEmpty) return;
               final doc = snapshot.docs.first;
-              _addReading(controller, doc.data(), id: doc.id);
+              _addReading(
+                controller,
+                doc.data(),
+                id: doc.id,
+                recordKind: ReadingRecordKind.hourly,
+              );
             }, onError: controller.addError);
       },
       onCancel: () async {
@@ -93,25 +108,68 @@ class FirebaseSensorDataSource {
     }
   }
 
+  /// Hourly documents for [tankId], newest first.
+  ///
+  /// Each document is one stored measurement. This does not fill hours the
+  /// ESP32 never wrote.
+  Future<List<SensorReadingModel>> fetchReadings(
+    String tankId, {
+    int limit = AppLimits.firestoreHistoryLimit,
+  }) {
+    return _fetchCollection(
+      _readings(tankId),
+      fallbackKind: ReadingRecordKind.hourly,
+      limit: limit,
+    );
+  }
+
+  /// Eight-hour research documents for [tankId], newest first.
+  Future<List<SensorReadingModel>> fetchResearchCollections(
+    String tankId, {
+    int limit = 100,
+  }) {
+    return _fetchCollection(
+      _research(tankId),
+      fallbackKind: ReadingRecordKind.research,
+      limit: limit,
+    );
+  }
+
   Future<List<SensorReadingModel>> fetchRecent(
     String tankId, {
     int limit = 50,
+  }) {
+    return fetchReadings(tankId, limit: limit);
+  }
+
+  Future<List<SensorReadingModel>> _fetchCollection(
+    CollectionReference<Map<String, dynamic>> collection, {
+    required String fallbackKind,
+    required int limit,
   }) async {
     try {
-      final snapshot = await _readings(tankId)
+      final snapshot = await collection
           .orderBy('recorded_at', descending: true)
           .limit(limit)
           .get();
 
-      return snapshot.docs
-          .map(
-            (doc) => SensorReadingModel.fromFirestore(doc.data(), id: doc.id),
-          )
-          .toList();
+      final readings = <SensorReadingModel>[];
+      for (final doc in snapshot.docs) {
+        try {
+          readings.add(
+            SensorReadingModel.fromFirestore(
+              doc.data(),
+              id: doc.id,
+              recordKind: fallbackKind,
+            ),
+          );
+        } on ParsingException {
+          continue;
+        }
+      }
+      return readings;
     } on FirebaseException catch (error) {
       throw ServerException(error.message ?? 'Firestore fetch failed.');
-    } on ParsingException {
-      rethrow;
     }
   }
 
@@ -119,10 +177,17 @@ class FirebaseSensorDataSource {
     StreamController<SensorReadingModel> controller,
     Map<String, dynamic> data, {
     required String id,
+    required String recordKind,
   }) {
     if (controller.isClosed) return;
     try {
-      controller.add(SensorReadingModel.fromFirestore(data, id: id));
+      controller.add(
+        SensorReadingModel.fromFirestore(
+          data,
+          id: id,
+          recordKind: recordKind,
+        ),
+      );
     } on ParsingException catch (error) {
       controller.addError(error);
     }

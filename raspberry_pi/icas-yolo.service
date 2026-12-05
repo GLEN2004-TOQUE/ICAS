@@ -1,0 +1,15 @@
+[Unit]
+Description=ICAS YOLO camera for the phone app
+After=network-online.target icas-camera.service
+Wants=network-online.target icas-camera.service
+
+[Service]
+Type=simple
+User=icas
+WorkingDirectory=/home/icas/ICAS
+ExecStart=/home/icas/ICAS/.venv/bin/python /home/icas/ICAS/detection/yolo_web.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -42,7 +42,12 @@ dependencies:
   firebase_core: ^4.15.0
   cloud_firestore: ^6.1.2
   mqtt_client: ^10.11.9
-  flutter_mjpeg: ^2.0.4
+  share_plus: ^10.1.4
+
+dependency_overrides:
+  # 2.3.x builds package:jni with CMake. On Windows, AGP locks
+  # generate_cxx_metadata_*_timing.txt and configureCMakeDebug fails.
+  path_provider_android: 2.2.23
 
 dev_dependencies:
   flutter_test:

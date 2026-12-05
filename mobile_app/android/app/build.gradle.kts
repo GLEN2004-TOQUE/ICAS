@@ -30,6 +30,12 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        ndk {
+            // Parallel CMake configures for every ABI trip a Windows sharing
+            // violation on generate_cxx_metadata_*_timing.txt. This device is arm64.
+            abiFilters.clear()
+            abiFilters += "arm64-v8a"
+        }
     }
 
     buildTypes {

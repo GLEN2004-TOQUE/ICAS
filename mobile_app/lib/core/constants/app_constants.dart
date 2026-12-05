@@ -5,6 +5,19 @@
 /// disagree about whether a reading is healthy.
 library;
 
+/// Raspberry Pi camera that the Crayfish Activity screen displays.
+///
+/// [streamUrl] is the YOLO page from `python detection/yolo_web.py`
+/// (`http://<pi-ip>:5001/`), the same address that works in Chrome.
+/// The app reads `/video_feed` on that server. Leave it empty to type
+/// the address on the Crayfish Activity screen. The phone and the Pi
+/// must be on the same Wi-Fi, and that server has to stay running.
+class CameraConfig {
+  const CameraConfig._();
+
+  static const String streamUrl = 'http://192.168.18.170:5001/';
+}
+
 /// Application identity, shown in the splash screen and dashboard header.
 class AppInfo {
   const AppInfo._();
@@ -14,16 +27,41 @@ class AppInfo {
   static const String version = '0.1.0';
 }
 
-/// The tank this prototype monitors.
+/// One ESP32 and the tank it measures.
+class TankOption {
+  const TankOption({
+    required this.id,
+    required this.name,
+    required this.deviceId,
+  });
+
+  final String id;
+  final String name;
+  final String deviceId;
+}
+
+/// The tanks this build monitors.
 ///
-/// The real system will support several tanks, which is why every entity
-/// already carries a `tankId`. For now a single default keeps the UI simple.
+/// ESP32 #1 writes `tank_001` and ESP32 #2 writes `tank_002`. The selected
+/// tank follows [TankDefaults.tanks] so both units keep separate histories.
 class TankDefaults {
   const TankDefaults._();
 
   static const String defaultTankId = 'tank_001';
   static const String defaultTankName = 'Tank 01';
   static const String defaultDeviceId = 'esp32_001';
+
+  static const List<TankOption> tanks = [
+    TankOption(id: 'tank_001', name: 'Tank 01', deviceId: 'esp32_001'),
+    TankOption(id: 'tank_002', name: 'Tank 02', deviceId: 'esp32_002'),
+  ];
+
+  static String nameFor(String tankId) {
+    for (final tank in tanks) {
+      if (tank.id == tankId) return tank.name;
+    }
+    return tankId;
+  }
 }
 
 /// Describes when a single sensor value is considered healthy.
@@ -122,5 +160,15 @@ class AppLimits {
   const AppLimits._();
 
   static const int historyPageSize = 50;
+
+  /// Upper bound for the research-window query. The export still emits every
+  /// hourly slot in the study period; this only caps how many stored rows are
+  /// loaded while choosing the reading for each hour.
+  static const int researchHistoryLimit = 100000;
+
+  /// Hourly documents loaded from one tank. Fourteen days need 336 rows;
+  /// the extra room keeps readings from outside the study window.
+  static const int firestoreHistoryLimit = 2000;
+
   static const int maxChatMessages = 200;
 }

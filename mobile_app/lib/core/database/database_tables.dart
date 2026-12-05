@@ -25,7 +25,11 @@ class DatabaseTables {
       ${SensorReadingColumn.waterLevel}  REAL    NOT NULL,
       ${SensorReadingColumn.recordedAt}  TEXT    NOT NULL,
       ${SensorReadingColumn.syncStatus}  TEXT    NOT NULL
-                                         DEFAULT '${SyncStatusValue.pending}'
+                                         DEFAULT '${SyncStatusValue.pending}',
+      ${SensorReadingColumn.recordKind}  TEXT    NOT NULL
+                                         DEFAULT 'live',
+      ${SensorReadingColumn.origin}      TEXT    NOT NULL
+                                         DEFAULT '${ReadingOrigin.sensor}'
     )
   ''';
 

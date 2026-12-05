@@ -19,7 +19,20 @@ abstract interface class SensorRepository {
     required String tankId,
     int limit = AppLimits.historyPageSize,
     int offset = 0,
+    DateTime? recordedFrom,
+    DateTime? recordedUntil,
+    bool sensorOriginOnly = false,
+    List<String>? recordKinds,
   });
+
+  /// Copies hourly and research documents from Firestore into local storage.
+  ///
+  /// Existing uuids are left unchanged. Nothing is invented for hours that
+  /// have no document.
+  Future<void> importFirestoreHistory(String tankId);
+
+  /// Emits a tank id when a new hourly or research document has been stored.
+  Stream<String> get historySaved;
 
   /// Persists a reading locally and queues it for upload.
   Future<SensorReading> saveReading(SensorReading reading);

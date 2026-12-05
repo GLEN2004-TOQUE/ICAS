@@ -29,12 +29,11 @@ class AppSegmentedControl<T> extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Container(
-      height: 44,
-      padding: const EdgeInsets.all(4),
+      height: 42,
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AppRadius.medium),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
         children: [
@@ -75,18 +74,15 @@ class _Segment extends StatelessWidget {
       selected: selected,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? theme.colorScheme.surface : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadius.small),
-            border: selected
-                ? Border.all(color: theme.colorScheme.outlineVariant)
-                : null,
+            color: selected ? theme.colorScheme.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Text(
             label,
             maxLines: 1,
@@ -94,7 +90,7 @@ class _Segment extends StatelessWidget {
             textAlign: TextAlign.center,
             style: theme.textTheme.labelMedium?.copyWith(
               color: selected
-                  ? theme.colorScheme.primary
+                  ? theme.colorScheme.onPrimary
                   : theme.colorScheme.onSurfaceVariant,
               fontSize: 11,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,

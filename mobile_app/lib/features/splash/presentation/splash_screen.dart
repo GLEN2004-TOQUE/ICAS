@@ -45,19 +45,10 @@ class _SplashScreenState extends State<SplashScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        color: AppColors.blueSurface,
-                        borderRadius: BorderRadius.circular(AppRadius.large),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: Icon(
-                        Icons.water_drop_outlined,
-                        size: 34,
-                        color: theme.colorScheme.primary,
-                      ),
+                    Icon(
+                      Icons.water_drop_outlined,
+                      size: 64,
+                      color: theme.colorScheme.primary,
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     Text(

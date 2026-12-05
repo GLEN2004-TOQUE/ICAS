@@ -125,13 +125,15 @@ class _SuggestionRow extends StatelessWidget {
           for (final suggestion in chatSuggestions)
             ActionChip(
               visualDensity: VisualDensity.compact,
-              side: BorderSide(color: Theme.of(context).colorScheme.primary),
+              side: BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
               backgroundColor: Theme.of(context).colorScheme.surface,
               shape: const StadiumBorder(),
               label: Text(
                 suggestion,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.primary,
+                  color: Theme.of(context).colorScheme.onSurface,
                   fontWeight: FontWeight.w600,
                 ),
               ),

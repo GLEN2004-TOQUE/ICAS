@@ -5,13 +5,13 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/mqtt/mqtt_config.dart';
 import '../../../core/mqtt/mqtt_service.dart';
 import '../../../core/providers/app_providers.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../domain/entities/sensor_reading.dart';
 import '../../../shared/widgets/error_widget.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/sensor_trend_chart.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../../shared/widgets/tank_selector.dart';
 import '../../molting/presentation/molting_screen.dart';
 import '../../sensor_history/presentation/sensor_history_controller.dart';
 import '../../settings/presentation/settings_screen.dart';
@@ -70,6 +70,8 @@ class DashboardScreen extends ConsumerWidget {
                   ),
                   children: [
                     _DashboardHeader(status: readingAsync.value?.overallStatus),
+                    const SizedBox(height: AppSpacing.sm),
+                    const TankSelector(),
                     const SizedBox(height: AppSpacing.md),
                     TankStatusCard(
                       reading: readingAsync.value,
@@ -214,13 +216,13 @@ class _DashboardHeader extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: AppSpacing.sm),
-            IconButton.outlined(
+            const SizedBox(width: AppSpacing.xs),
+            IconButton(
               tooltip: 'Settings',
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
               ),
-              icon: const Icon(Icons.settings_outlined, size: 20),
+              icon: const Icon(Icons.settings_outlined, size: 22),
             ),
           ],
         ),
@@ -264,7 +266,11 @@ class _SensorGrid extends StatelessWidget {
         final scale = (MediaQuery.textScalerOf(context).scale(16) / 16)
             .clamp(1.0, 1.2)
             .toDouble();
-        final columns = constraints.maxWidth >= 280 ? 2 : 1;
+        final columns = constraints.maxWidth >= 720
+            ? 4
+            : constraints.maxWidth >= 280
+            ? 2
+            : 1;
 
         return GridView.builder(
           itemCount: SensorParameter.values.length,
@@ -304,18 +310,10 @@ class _CrayfishActivityCard extends ConsumerWidget {
           padding: const EdgeInsets.all(AppSpacing.md),
           child: Row(
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: AppColors.blueSurface,
-                  borderRadius: BorderRadius.circular(AppRadius.medium),
-                ),
-                child: Icon(
-                  Icons.pest_control_outlined,
-                  color: theme.colorScheme.primary,
-                  size: 21,
-                ),
+              Icon(
+                Icons.pest_control_outlined,
+                color: theme.colorScheme.primary,
+                size: 24,
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(

@@ -31,6 +31,19 @@ enum SensorStatus {
 /// Whether a row has reached Firebase yet.
 enum SyncStatus { pending, synced, failed }
 
+/// How a stored reading is meant to be used.
+///
+/// [live] is the current tank snapshot and is replaced in place.
+/// [hourly] is one permanent sample for a clock hour.
+/// [research] is one permanent 8-hour collection slot.
+class ReadingRecordKind {
+  const ReadingRecordKind._();
+
+  static const String live = 'live';
+  static const String hourly = 'hourly';
+  static const String research = 'research_8h';
+}
+
 /// The four water-quality parameters the ESP32 measures.
 ///
 /// Having this as an enum means the dashboard, history screen and AI assistant
@@ -109,6 +122,7 @@ class SensorReading {
     required this.waterLevel,
     required this.recordedAt,
     this.syncStatus = SyncStatus.pending,
+    this.recordKind = ReadingRecordKind.live,
   });
 
   /// SQLite row id. Null before the reading has been saved.
@@ -124,6 +138,10 @@ class SensorReading {
   final double waterLevel;
   final DateTime recordedAt;
   final SyncStatus syncStatus;
+
+  /// [ReadingRecordKind.live], [ReadingRecordKind.hourly], or
+  /// [ReadingRecordKind.research]. Live snapshots are not historical records.
+  final String recordKind;
 
   /// Reads one parameter without a switch at every call site.
   double valueOf(SensorParameter parameter) => switch (parameter) {
@@ -169,6 +187,7 @@ class SensorReading {
     double? waterLevel,
     DateTime? recordedAt,
     SyncStatus? syncStatus,
+    String? recordKind,
   }) {
     return SensorReading(
       id: id ?? this.id,
@@ -180,6 +199,7 @@ class SensorReading {
       waterLevel: waterLevel ?? this.waterLevel,
       recordedAt: recordedAt ?? this.recordedAt,
       syncStatus: syncStatus ?? this.syncStatus,
+      recordKind: recordKind ?? this.recordKind,
     );
   }
 
