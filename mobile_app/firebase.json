@@ -1,0 +1,24 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "icas-c80ee",
+          "appId": "1:384249219928:android:e5d3b9406d95be28f2332d",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "icas-c80ee",
+          "configurations": {
+            "android": "1:384249219928:android:e5d3b9406d95be28f2332d"
+          }
+        }
+      }
+    }
+  }
+}

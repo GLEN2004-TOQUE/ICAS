@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "384249219928",
+    "project_id": "icas-c80ee",
+    "storage_bucket": "icas-c80ee.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:384249219928:android:e5d3b9406d95be28f2332d",
+        "android_client_info": {
+          "package_name": "com.example.mobile_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBq4-6kRpSY-mxkMO2XzU2_mura43dRuD8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
